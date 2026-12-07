@@ -3647,8 +3647,11 @@ function buildCurMemCardHtml() {
           <div class="wird-text">
             <div style="font-size:11px;font-weight:700;color:#60a5fa;margin-bottom:4px;">🎯 أكمل حفظ الربع:</div>
             <div class="wird-name"><sup style="font-size:10px;opacity:0.6;margin-left:4px;">${mq.n}</sup>${mq.name}</div>
-            ${mq.surah ? `<div class="wird-surah">${mq.surah}</div>` : ''}
-            <div class="wird-page-info">صفحة ${mqPage ? mqPage.page : '—'}</div>
+            <div class="wird-surah" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;">
+              <span>${(mqPage && mqPage.surah) ? mqPage.surah : (mq.surah ? mq.surah + (mq.a ? ': ' + mq.a : '') : '')}</span>
+              <span style="font-size:12px;color:var(--text-muted);">· صفحة ${mqPage ? mqPage.page : '—'}</span>
+            </div>
+            ${mqPage ? `<div class="wird-page-link"><a class="quran-link" href="https://app.quranflash.com/book/Tajweed?ar#/reader/chapter/${mqPage.page}" onclick="openExternal(this.href);return false;">📖 اقرأ الربع (بالانترنت)</a></div>` : ''}
             ${mqProgress}
           </div>
         </div>`;
@@ -4899,11 +4902,36 @@ function toggleJuz(j) {
   if (hint) hint.textContent = body.classList.contains('open') ? '(اضغط للإخفاء)' : '(اضغط لعرض الأرباع)';
 }
 
+// ===== حفظ حالة فتح/إغلاق الأجزاء والأحزاب في ورد اليوم =====
+const TODAY_OPEN_KEY = 'rasikh_today_open_v1';
+function _loadTodayOpen() {
+  try { return JSON.parse(localStorage.getItem(TODAY_OPEN_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function _saveTodayOpen(bodyId, isOpen) {
+  try {
+    const m = _loadTodayOpen();
+    m[bodyId] = !!isOpen;
+    localStorage.setItem(TODAY_OPEN_KEY, JSON.stringify(m));
+  } catch (e) {}
+}
+function restoreTodayOpen() {
+  const m = _loadTodayOpen();
+  Object.keys(m).forEach(function (id) {
+    const b = document.getElementById(id);
+    if (!b || !b.classList.contains('collapse-body')) return;
+    b.classList.toggle('open', !!m[id]);
+    const h = b.previousElementSibling;
+    const ar = h && h.querySelector ? h.querySelector('.juz-arrow') : null;
+    if (ar) ar.classList.toggle('open', !!m[id]);
+  });
+}
+
 function toggleTodayJuz(bodyId, arrowId) {
   const body = document.getElementById(bodyId);
   const arrow = document.getElementById(arrowId);
   if (body) body.classList.toggle('open');
   if (arrow) arrow.classList.toggle('open');
+  if (body) _saveTodayOpen(bodyId, body.classList.contains('open'));
 }
 
 function toggleTodayHizb(bodyId, arrowId) {
@@ -4911,7 +4939,18 @@ function toggleTodayHizb(bodyId, arrowId) {
   const arrow = document.getElementById(arrowId);
   if (body) body.classList.toggle('open');
   if (arrow) arrow.classList.toggle('open');
+  if (body) _saveTodayOpen(bodyId, body.classList.contains('open'));
 }
+
+// بعد كل رسم لصفحة ورد اليوم، أعد الحالة المحفوظة
+(function () {
+  const _origRenderToday = renderToday;
+  renderToday = function () {
+    const r = _origRenderToday.apply(this, arguments);
+    try { restoreTodayOpen(); } catch (e) {}
+    return r;
+  };
+})();
 
 function checkRub(n) {
   if (!state.levels) state.levels = {};
