@@ -1229,6 +1229,16 @@
       </div>
       <button id="fullplan-toggle-btn" class="num-btn" style="width:auto;padding:10px 18px;border-radius:12px;" onclick="toggleFullPlan()">🗺️ تفعيل</button>
     </div>
+    <div class="setting-row" id="fullplan-dir-row" style="flex-wrap:wrap;gap:10px;">
+      <div style="flex:1 1 100%;">
+        <div class="setting-label">اتجاه الحفظ</div>
+        <div class="setting-desc" id="fullplan-dir-desc"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex:1 1 100%;">
+        <button id="fullplan-dir-forward" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanDirection('forward')">من البقرة إلى الناس</button>
+        <button id="fullplan-dir-reverse" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanDirection('reverse')">من الناس إلى البقرة</button>
+      </div>
+    </div>
     <div class="setting-row" id="fullplan-days-row">
       <div>
         <div class="setting-label">عدد أيام حفظ الربع الجديد</div>
@@ -3321,6 +3331,9 @@ let state = {
   fullPlanDay: 1,             // عدّاد أيام مستقل خاص بالخطة الكاملة (منفصل عن state.currentDay)
   fullPlanCurrentQuarter: null,   // الربع الذي بصدد حفظه الآن ضمن الخطة الكاملة
   fullPlanCurrentStartDay: null,  // قيمة fullPlanDay عند بدء حفظ هذا الربع
+  fullPlanDirection: 'forward',   // اتجاه الحفظ: 'forward' من البقرة إلى الناس | 'reverse' من الناس إلى البقرة
+  fullPlanCurrentUnit: null,      // (الاتجاه العكسي) رقم وحدة الحفظ الحالية
+  fullPlanRevDone: [],            // (الاتجاه العكسي) أرقام الوحدات التي اكتمل حفظها
   fullPlanLastDoneDate: null,     // آخر تاريخ (YYYY-MM-DD) ضُغط فيه "تمت مراجعة اليوم" في الخطة الكاملة
   fullPlanWeakSince: {},       // n -> fullPlanDay الذي بدأ فيه الربع "ضعيفاً" (لترقيته تلقائياً إلى متين بعد مدة)
   fullPlanAutoStrong: {},      // n -> fullPlanDay الذي أصبح فيه الربع "متين" تلقائياً (لحساب شهر قبل ترقيته إلى راسخ)
@@ -6361,6 +6374,19 @@ function renderFullPlanSettings() {
   const statusText = document.getElementById('fullplan-status-text');
   const daysRow = document.getElementById('fullplan-days-row');
   document.getElementById('fullplan-days-val').textContent = state.fullPlanNewDays || 3;
+  const isRev = state.fullPlanDirection === 'reverse';
+  const bF = document.getElementById('fullplan-dir-forward');
+  const bR = document.getElementById('fullplan-dir-reverse');
+  [[bF, !isRev], [bR, isRev]].forEach(function (pair) {
+    const b = pair[0]; if (!b) return;
+    b.style.background = pair[1] ? 'var(--gold)' : '';
+    b.style.color = pair[1] ? '#1a1a1a' : '';
+    b.style.fontWeight = pair[1] ? '700' : '';
+  });
+  const dd = document.getElementById('fullplan-dir-desc');
+  if (dd) dd.textContent = isRev
+    ? 'تُحفظ السور من الناس إلى البقرة، وداخل كل سورة بالترتيب الطبيعي لآياتها، ويبدأ كل ورد من أول السورة.'
+    : 'يُحفظ المصحف بترتيبه من الفاتحة إلى الناس.';
   if (state.fullPlanEnabled) {
     btn.textContent = '🛑 إيقاف';
     statusText.textContent = 'مفعّلة';
@@ -6393,6 +6419,109 @@ function changeFullPlanDays(delta) {
   renderFullPlan();
 }
 
+
+// ============================================================
+// الاتجاه العكسي: من الناس إلى البقرة (ترتيب السور معكوس، وداخل كل سورة بالترتيب الطبيعي)
+// وحدة الحفظ تُقطع عند بدايات السور وحدود الأرباع، فلا يبدأ ورد من منتصف سورة إلا عند حد ربع داخل سورة طويلة
+// ============================================================
+let _fpRevUnitsCache = null;
+function fpRevUnits() {
+  if (_fpRevUnitsCache) return _fpRevUnitsCache;
+  // الفهرس المطلق للآية = مجموع آيات السور السابقة + رقم الآية
+  const cum = [0];
+  for (let s = 1; s <= 114; s++) cum[s] = cum[s - 1] + SURAH_AYAHS[s];
+  const total = cum[114];
+  const absOf = (s, a) => cum[s - 1] + a;
+  const surahOfAbs = (x) => { let s = 1; while (s < 114 && cum[s] < x) s++; return s; };
+
+  const qStarts = TASMEE_ARBA3.map(q => ({ n: q.n, abs: absOf(q.s, q.a) }));
+  const cutSet = new Set(qStarts.map(q => q.abs));
+  for (let s = 1; s <= 114; s++) cutSet.add(absOf(s, 1));
+  const cuts = Array.from(cutSet).sort((x, y) => x - y);
+
+  const quarterOfAbs = (x) => { let best = qStarts[0]; for (const q of qStarts) { if (q.abs <= x) best = q; else break; } return best; };
+  const qLen = {};
+  qStarts.forEach((q, i) => { qLen[q.n] = (i + 1 < qStarts.length ? qStarts[i + 1].abs : total + 1) - q.abs; });
+
+  // الذرّات: مقاطع متتالية كل منها داخل سورة واحدة وربع واحد
+  const atomsBySurah = {};
+  for (let i = 0; i < cuts.length; i++) {
+    const from = cuts[i];
+    const to = (i + 1 < cuts.length ? cuts[i + 1] : total + 1) - 1;
+    const s = surahOfAbs(from);
+    const q = quarterOfAbs(from);
+    const atom = { s, from: from - cum[s - 1], to: to - cum[s - 1], n: q.n, w: (to - from + 1) / qLen[q.n] };
+    (atomsBySurah[s] = atomsBySurah[s] || []).push(atom);
+  }
+
+  // التسلسل: السور من 114 إلى 1، وداخل كل سورة بالترتيب الطبيعي
+  const seq = [];
+  for (let s = 114; s >= 1; s--) (atomsBySurah[s] || []).forEach(a => seq.push(a));
+
+  // التجميع في وحدات حجمها قرابة ربع واحد
+  const units = [];
+  let cur = [], acc = 0;
+  const close = () => {
+    if (!cur.length) return;
+    const quarters = Array.from(new Set(cur.map(a => a.n))).sort((x, y) => x - y);
+    // دمج الذرّات المتجاورة من السورة نفسها في مدى واحد للعرض
+    const parts = [];
+    cur.forEach(a => {
+      const last = parts[parts.length - 1];
+      if (last && last.s === a.s && last.to + 1 === a.from) last.to = a.to;
+      else parts.push({ s: a.s, from: a.from, to: a.to });
+    });
+    const label = parts.map(pt => (pt.from === 1 && pt.to === SURAH_AYAHS[pt.s])
+      ? 'سورة ' + SURAH_NAMES[pt.s] + ' كاملة'
+      : 'سورة ' + SURAH_NAMES[pt.s] + ' (آية ' + pt.from + ' إلى ' + pt.to + ')').join(' + ');
+    units.push({ id: units.length, parts, quarters, weight: acc, label });
+    cur = []; acc = 0;
+  };
+  seq.forEach(a => {
+    if (cur.length && acc + a.w > 1.35) close();
+    cur.push(a); acc += a.w;
+    if (acc >= 0.9) close();
+  });
+  close();
+
+  const quarterUnits = {};
+  units.forEach(u => u.quarters.forEach(n => (quarterUnits[n] = quarterUnits[n] || []).push(u.id)));
+  _fpRevUnitsCache = { units, quarterUnits };
+  return _fpRevUnitsCache;
+}
+function fpRevUnitDays(u) { return Math.max(1, Math.round((state.fullPlanNewDays || 3) * u.weight)); }
+function fpRevIsUnitDone(u, doneSet, memSet) { return doneSet.has(u.id) || u.quarters.every(q => memSet.has(q)); }
+function fpRevNextUnit(doneSet, memorized) {
+  const memSet = new Set(memorized);
+  const { units } = fpRevUnits();
+  for (const u of units) if (!fpRevIsUnitDone(u, doneSet, memSet)) return u;
+  return null;
+}
+// يسجّل اكتمال وحدة، ويعيد الأرباع التي اكتمل حفظها بذلك
+function fpRevComplete(u, doneSet, memorized) {
+  doneSet.add(u.id);
+  const { quarterUnits } = fpRevUnits();
+  const completed = [];
+  u.quarters.forEach(n => {
+    if (memorized.includes(n)) return;
+    if (quarterUnits[n].every(id => doneSet.has(id))) completed.push(n);
+  });
+  return completed;
+}
+
+function setFullPlanDirection(dir) {
+  if ((state.fullPlanDirection || 'forward') === dir) return;
+  state.fullPlanDirection = dir;
+  state.fullPlanCurrentQuarter = null;
+  state.fullPlanCurrentUnit = null;
+  state.fullPlanCurrentStartDay = null;
+  if (state.fullPlanEnabled) fullPlanEnsureCurrentQuarter();
+  saveState();
+  renderFullPlanSettings();
+  renderFullPlan();
+  showToast(dir === 'reverse' ? 'تم التحويل: الحفظ من الناس إلى البقرة' : 'تم التحويل: الحفظ من البقرة إلى الناس');
+}
+
 // أصغر ربع (1-240) لم يُحفظ بعد على الإطلاق
 function fullPlanNextUnmemorized() {
   const memSet = new Set(state.memorized);
@@ -6404,6 +6533,17 @@ function fullPlanNextUnmemorized() {
 
 // يتأكد من وجود ربع "بصدد الحفظ الأولي" ضمن الخطة، ويختار التالي إن لم يوجد
 function fullPlanEnsureCurrentQuarter() {
+  if (state.fullPlanDirection === 'reverse') {
+    if (!state.fullPlanRevDone) state.fullPlanRevDone = [];
+    const doneSet = new Set(state.fullPlanRevDone);
+    const { units } = fpRevUnits();
+    const cu = state.fullPlanCurrentUnit != null ? units[state.fullPlanCurrentUnit] : null;
+    if (cu && !fpRevIsUnitDone(cu, doneSet, new Set(state.memorized))) return;
+    const nu = fpRevNextUnit(doneSet, state.memorized);
+    state.fullPlanCurrentUnit = nu ? nu.id : null;
+    state.fullPlanCurrentStartDay = nu ? (state.fullPlanDay || 1) : null;
+    return;
+  }
   if (state.fullPlanCurrentQuarter && !state.memorized.includes(state.fullPlanCurrentQuarter)) return; // ما زال صالحاً
   const next = fullPlanNextUnmemorized();
   state.fullPlanCurrentQuarter = next;
@@ -6473,7 +6613,14 @@ function fullPlanGetTodayTasks() {
   });
 
   let newTask = null;
-  if (state.fullPlanCurrentQuarter) {
+  if (state.fullPlanDirection === 'reverse') {
+    const u = state.fullPlanCurrentUnit != null ? fpRevUnits().units[state.fullPlanCurrentUnit] : null;
+    if (u) {
+      const totalDays = fpRevUnitDays(u);
+      const dayOfN = Math.min(totalDays, (day - (state.fullPlanCurrentStartDay || day)) + 1);
+      newTask = { n: u.quarters[0], dayOfN, totalDays, unit: u };
+    }
+  } else if (state.fullPlanCurrentQuarter) {
     const n = state.fullPlanCurrentQuarter;
     const totalDays = state.fullPlanNewDays || 3;
     const dayOfN = Math.min(totalDays, (day - (state.fullPlanCurrentStartDay || day)) + 1);
@@ -6504,6 +6651,10 @@ function fullPlanSimulateComplete() {
   let autoStrong = Object.assign({}, state.fullPlanAutoStrong || {});
   let currentQuarter = state.fullPlanCurrentQuarter;
   let currentStartDay = state.fullPlanCurrentStartDay;
+  const isRev = state.fullPlanDirection === 'reverse';
+  const revDone = new Set(state.fullPlanRevDone || []);
+  let currentUnit = null;
+  if (isRev && state.fullPlanCurrentUnit != null) currentUnit = fpRevUnits().units[state.fullPlanCurrentUnit] || null;
   fullPlanBackfillAutoStrong(memorized, levels, newArba3, autoStrong, startDay);
   let weakSince = Object.assign({}, state.fullPlanWeakSince || {});
   fullPlanWeakSync(memorized, levels, newArba3, weakSince, startDay);
@@ -6514,6 +6665,12 @@ function fullPlanSimulateComplete() {
     return null;
   }
   function ensureCurrent() {
+    if (isRev) {
+      if (currentUnit && !fpRevIsUnitDone(currentUnit, revDone, new Set(memorized))) return;
+      currentUnit = fpRevNextUnit(revDone, memorized);
+      currentStartDay = currentUnit ? day : null;
+      return;
+    }
     if (currentQuarter && !memorized.includes(currentQuarter)) return;
     const next = nextUnmemorized();
     currentQuarter = next;
@@ -6547,7 +6704,12 @@ function fullPlanSimulateComplete() {
     });
 
     let newTask = null;
-    if (currentQuarter) {
+    if (isRev) {
+      if (currentUnit) {
+        const td = fpRevUnitDays(currentUnit);
+        newTask = { n: currentUnit.quarters[0], dayOfN: Math.min(td, (day - (currentStartDay || day)) + 1), totalDays: td, unit: currentUnit };
+      }
+    } else if (currentQuarter) {
       const dayOfN = Math.min(totalDaysPerNew, (day - (currentStartDay || day)) + 1);
       newTask = { n: currentQuarter, dayOfN, totalDays: totalDaysPerNew };
     }
@@ -6569,7 +6731,17 @@ function fullPlanSimulateComplete() {
     });
 
     // تطبيق انتقالات نهاية اليوم — مطابقة تماماً لمنطق fullPlanMarkDone الفعلي
-    if (currentQuarter) {
+    if (isRev && currentUnit) {
+      const sDay = currentStartDay || day;
+      if ((day - sDay + 1) >= fpRevUnitDays(currentUnit)) {
+        fpRevComplete(currentUnit, revDone, memorized).forEach(n => {
+          if (!memorized.includes(n)) memorized.push(n);
+          levels[n] = 'new';
+          newArba3[n] = day;
+        });
+        currentUnit = null;
+      }
+    } else if (currentQuarter) {
       const n = currentQuarter;
       const sDay = currentStartDay || day;
       if ((day - sDay + 1) >= totalDaysPerNew) {
@@ -6614,7 +6786,7 @@ function fullPlanSimulateComplete() {
       const lvl = levels[n] || 'strong';
       return lvl === 'rasikh';
     });
-    if (allSettled && !stillNew && !currentQuarter) {
+    if (allSettled && !stillNew && !currentQuarter && !currentUnit) {
       completed = true;
       break;
     }
@@ -6651,9 +6823,15 @@ function renderFullPlan() {
 
   if (newTask) {
     const a = ALL_ARBA3.find(x => x.n === newTask.n);
-    html += `<div class="quran-guide-card" style="border-color:#3b82f6;">
+    if (newTask.unit) {
+      html += `<div class="quran-guide-card" style="border-color:#3b82f6;">
+      <div class="quran-guide-row"><span>🌱 <strong>حفظ جديد اليوم:</strong> ${newTask.unit.label} <span style="color:var(--text-muted);font-size:12px;">· من الأرباع: ${newTask.unit.quarters.join('، ')} · (يوم ${newTask.dayOfN} من ${newTask.totalDays})</span></span></div>
+    </div>`;
+    } else {
+      html += `<div class="quran-guide-card" style="border-color:#3b82f6;">
       <div class="quran-guide-row"><span>🌱 <strong>حفظ جديد اليوم:</strong> الربع ${newTask.n}${a ? ' — ' + a.name : ''}${a && a.surah ? ' (' + a.surah + ')' : ''} (يوم ${newTask.dayOfN} من ${newTask.totalDays})</span></div>
     </div>`;
+    }
   } else {
     html += `<div class="quran-guide-card" style="border-color:var(--gold);"><div class="quran-guide-row"><span>🏆 أتممت حفظ كل الأرباع! لم يتبقَّ شيء جديد لحفظه.</span></div></div>`;
   }
@@ -6703,8 +6881,28 @@ function fullPlanMarkDone() {
   if (!state.fullPlanWeakSince) state.fullPlanWeakSince = {};
   fullPlanWeakSync(state.memorized, state.levels, state.newArba3 || {}, state.fullPlanWeakSince, day);
 
+  // الاتجاه العكسي: اكتمال وحدة الحفظ الحالية
+  if (state.fullPlanDirection === 'reverse' && state.fullPlanCurrentUnit != null) {
+    const u = fpRevUnits().units[state.fullPlanCurrentUnit];
+    const startDay = state.fullPlanCurrentStartDay || day;
+    if (u && (day - startDay + 1) >= fpRevUnitDays(u)) {
+      if (!state.fullPlanRevDone) state.fullPlanRevDone = [];
+      const doneSet = new Set(state.fullPlanRevDone);
+      const completed = fpRevComplete(u, doneSet, state.memorized);
+      state.fullPlanRevDone = Array.from(doneSet);
+      if (!state.levels) state.levels = {};
+      if (!state.newArba3) state.newArba3 = {};
+      completed.forEach(n => {
+        if (!state.memorized.includes(n)) state.memorized.push(n);
+        state.levels[n] = 'new';
+        state.newArba3[n] = day;
+      });
+      state.fullPlanCurrentUnit = null;
+      showToast(completed.length ? ('🌱 اكتمل حفظ ' + completed.length + ' ربع وأُضيف لدورة الحفظ الجديد (7 أيام)') : '✅ أُنجز ورد الحفظ، وسيكتمل الربع بإتمام بقية أجزائه');
+    }
+  }
   // هل اكتمل عدد أيام حفظ الربع الجديد؟ إن اكتمل انقله لـ"جديد" (7 أيام متتالية) في نظام الأرباع المشترك
-  if (state.fullPlanCurrentQuarter) {
+  if (state.fullPlanDirection !== 'reverse' && state.fullPlanCurrentQuarter) {
     const n = state.fullPlanCurrentQuarter;
     const totalDays = state.fullPlanNewDays || 3;
     const startDay = state.fullPlanCurrentStartDay || day;
@@ -8459,7 +8657,9 @@ function exportFullPlanPDF() {
   const rowsHTML = sim.rows.map(r => {
     const rowDate = new Date(today.getTime() + r.offset * 86400000);
     const a = r.newTask ? ALL_ARBA3.find(x => x.n === r.newTask.n) : null;
-    const newCell = r.newTask
+    const newCell = (r.newTask && r.newTask.unit)
+      ? `🌱 ${r.newTask.unit.label} <span class="sched-rub-meta">(أرباع ${r.newTask.unit.quarters.join('، ')} — يوم ${r.newTask.dayOfN}/${r.newTask.totalDays})</span>`
+      : r.newTask
       ? `🌱 ربع ${r.newTask.n}${a ? ' — ' + a.name : ''}${a && a.surah ? ' <span class="sched-rub-meta">(' + a.surah + ')</span>' : ''} <span class="sched-rub-meta">(يوم ${r.newTask.dayOfN}/${r.newTask.totalDays})</span>`
       : `<span class="sched-empty">—</span>`;
     return `<tr>
