@@ -1218,8 +1218,8 @@
   <div class="settings-section" style="margin-bottom:16px;">
     <div class="setting-desc" style="margin-bottom:14px;line-height:1.9;">
       خطة مستقلة عن دورة الأرباع — تضعك على مسار واضح لحفظ القرآن كاملاً مع مراجعة تلقائية:<br>
-      <strong>الراسخ:</strong> مرة كل شهر • <strong>المتين:</strong> مرة أسبوعياً • <strong>الضعيف:</strong> 3 مرات أسبوعياً<br>
-      وما لم يُحفظ بعد يُوضع له تلقائياً بالترتيب، بعدد الأيام الذي تحدده أدناه لكل ربع، ثم ينتقل تلقائياً بعد تمام أيام صدد الحفظ إلى حفظ جديد (7 أيام متتالية)، ثم متين مرة أسبوعياً مدة شهر واحد، ثم راسخ مرة واحدة شهرياً تلقائياً.<br>
+      <strong>الجديد:</strong> 7 أيام متتالية • <strong>الراسخ:</strong> <span id="fullplan-rasikh-note">كل 15 يوماً</span> بترتيب المصحف<br>
+      وما لم يُحفظ بعد يُوضع له تلقائياً بالترتيب، بعدد الأيام الذي تحدده أدناه لكل ربع، ثم يُراجَع 7 أيام متتالية، ثم ينتقل إلى الراسخ.<br>
       واضغط "⬇️ تحميل الخطة" أدناه لتنزيل <strong>الخطة الكاملة يوماً بيوم حتى ختم الحفظ كله</strong>، لا خطة اليوم فقط.
     </div>
     <div class="setting-row">
@@ -1237,6 +1237,16 @@
       <div style="display:flex;gap:8px;flex:1 1 100%;">
         <button id="fullplan-dir-forward" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanDirection('forward')">من البقرة إلى الناس</button>
         <button id="fullplan-dir-reverse" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanDirection('reverse')">من الناس إلى البقرة</button>
+      </div>
+    </div>
+    <div class="setting-row" id="fullplan-rasikh-row" style="flex-wrap:wrap;gap:10px;">
+      <div style="flex:1 1 100%;">
+        <div class="setting-label">مراجعة الراسخ</div>
+        <div class="setting-desc">كل كم تمرّ على محفوظك الراسخ كله؟</div>
+      </div>
+      <div style="display:flex;gap:8px;flex:1 1 100%;">
+        <button id="fullplan-rasikh-15" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanRasikhDays(15)">كل 15 يوماً</button>
+        <button id="fullplan-rasikh-30" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanRasikhDays(30)">كل شهر</button>
       </div>
     </div>
     <div class="setting-row" id="fullplan-days-row">
@@ -4285,6 +4295,7 @@ function onMemQuarterFullDoneFromToday() {
   if (!state.newArba3) state.newArba3 = {};
   state.levels[n] = 'new';
   state.newArba3[n] = state.currentDay || 1;
+  fpOnManualLevel(n);
   state.curMemQuarter = null;
   state.curMemQuarterDate = null;
   const noMore = fullPlanNextUnmemorized() === null;
@@ -4976,6 +4987,7 @@ function checkRub(n) {
   if (!state.strongArba3) state.strongArba3 = {};
   const idx = state.memorized.indexOf(n);
   if (idx >= 0) {
+    fpForgetQuarter(n);
     state.memorized.splice(idx, 1);
     delete state.levels[String(n)];
     delete state.levels[n];
@@ -5006,6 +5018,7 @@ function checkHizb(h, add) {
       state.levels[String(a.n)] = 'rasikh';
       delete state.newArba3[String(a.n)];
     } else if (!add && idx >= 0) {
+      fpForgetQuarter(a.n);
       state.memorized.splice(idx, 1);
       delete state.levels[String(a.n)];
       delete state.newArba3[String(a.n)];
@@ -5029,6 +5042,7 @@ function checkJuz(j, add) {
       state.levels[String(a.n)] = 'rasikh';
       delete state.newArba3[String(a.n)];
     } else if (!add && idx >= 0) {
+      fpForgetQuarter(a.n);
       state.memorized.splice(idx, 1);
       delete state.levels[String(a.n)];
       delete state.newArba3[String(a.n)];
@@ -5047,6 +5061,7 @@ function setLevel(n, lvl) {
   if (!state.weakArba3) state.weakArba3 = {};
   if (!state.strongArba3) state.strongArba3 = {};
   if (state.skipDays) delete state.skipDays[n]; // تصنيف جديد = تبدأ أيامه من الصفر، فأي تأجيل قديم لا معنى له الآن
+  fpOnManualLevel(n);
 
   if (lvl === 'new') {
     // Mark as new: record the current cycle day, set level to 'new'
@@ -5430,6 +5445,7 @@ function completeMemQuarterAndAdvance(isAuto) {
     if (!state.newArba3) state.newArba3 = {};
     state.levels[n] = 'new';
     state.newArba3[n] = state.currentDay || 1;
+    fpOnManualLevel(n);
   }
   if (state.memTransitionMode === 'manual') {
     state.curMemQuarter = null;
@@ -6153,7 +6169,7 @@ function unmarkQuarterMemorized(n) {
   if (!state.weakArba3) state.weakArba3 = {};
   if (!state.strongArba3) state.strongArba3 = {};
   const idx = state.memorized.indexOf(n);
-  if (idx >= 0) state.memorized.splice(idx, 1);
+  if (idx >= 0) { fpForgetQuarter(n); state.memorized.splice(idx, 1); }
   [state.levels, state.newArba3, state.weakArba3, state.strongArba3, state.skipDays, state.itemsDoneToday].forEach(o => {
     if (o) { delete o[String(n)]; delete o[n]; }
   });
@@ -6224,7 +6240,8 @@ function closeAllQuartersConfirm() {
 }
 const ALL_DONE_BACKUP_KEYS = ['memorized','levels','newArba3','weakArba3','strongArba3','skipDays','itemsDoneToday',
   'curMemQuarter','curMemQuarterDate','curMemQuarterDuration','hifzCompleted','memNextOn',
-  'fullPlanAutoStrong','fullPlanWeakSince','wirdMode','famiDay'];
+  'fullPlanAutoStrong','fullPlanWeakSince','wirdMode','famiDay',
+  'fullPlanSegs','fullPlanQSeen','fullPlanNewSince','fullPlanRasikhCur'];
 // بعد التأكيد: نسخة احتياطية من الحالة ثم تحديد كل الأرباع محفوظة وإظهار التهنئة
 function confirmAllQuartersDone() {
   closeAllQuartersConfirm();
@@ -6379,7 +6396,12 @@ function renderFullPlanSettings() {
   const isRev = state.fullPlanDirection === 'reverse';
   const bF = document.getElementById('fullplan-dir-forward');
   const bR = document.getElementById('fullplan-dir-reverse');
-  [[bF, !isRev], [bR, isRev]].forEach(function (pair) {
+  const note = document.getElementById('fullplan-rasikh-note');
+  if (note) note.textContent = fpRasikhCycleText();
+  const b15 = document.getElementById('fullplan-rasikh-15');
+  const b30 = document.getElementById('fullplan-rasikh-30');
+  const is30 = fpRasikhCycle() === 30;
+  [[bF, !isRev], [bR, isRev], [b15, !is30], [b30, is30]].forEach(function (pair) {
     const b = pair[0]; if (!b) return;
     b.style.background = pair[1] ? 'var(--gold)' : '';
     b.style.color = pair[1] ? '#1a1a1a' : '';
@@ -6471,6 +6493,39 @@ function fpRevUnitDays(u) { return Math.max(1, Math.round((state.fullPlanNewDays
 // فلا ينتظر اكتمال بقية الربع الذي قد يُحفظ بعد شهور.
 // seg = { l: مستوى المقطع, dn: يوم دخوله «جديد», ds: يوم صار «متيناً», dw: يوم صار «ضعيفاً» }
 // ============================================================
+// عدّاد أيام «الجديد» الخاص بالخطة الكاملة (state.newArba3 يبقى بعدّاد دورة المراجعة)
+function fpStateNewSince() {
+  const day = state.fullPlanDay || 1;
+  const newMap = state.newArba3 || {};
+  if (!state.fullPlanNewSince) {
+    // ترحيل البيانات القديمة: القيمة التي كتبتها الخطة نفسها تبقى كما هي، وما سواها يبدأ من اليوم
+    state.fullPlanNewSince = {};
+    Object.keys(newMap).forEach(n => {
+      const v = newMap[n];
+      state.fullPlanNewSince[n] = (day - v >= 0 && day - v <= 6) ? v : day;
+    });
+  }
+  fpNewSinceSync(state.fullPlanNewSince, newMap, day);
+  return state.fullPlanNewSince;
+}
+function fpNewSinceSync(since, newMap, day) {
+  Object.keys(since).forEach(n => { if (newMap[n] === undefined) delete since[n]; });
+  Object.keys(newMap).forEach(n => { if (since[n] === undefined) since[n] = day; });
+}
+// المستخدم صنّف الربع بنفسه: تبدأ مدة المستوى من اليوم
+function fpOnManualLevel(n) {
+  [state.fullPlanNewSince, state.fullPlanAutoStrong, state.fullPlanWeakSince].forEach(o => { if (o) delete o[n]; });
+  if (state.fullPlanQSeen && state.fullPlanQSeen[n] !== undefined) state.fullPlanQSeen[n] = '';
+}
+// المستخدم ألغى تحديد الربع: يُحذف كل سجلّ مراجعته في الخطة
+function fpForgetQuarter(n) {
+  const ids = fpAtoms().byQ[n] || [];
+  ids.forEach(id => {
+    if (state.fullPlanSegs) delete state.fullPlanSegs[id];
+  });
+  [state.fullPlanQSeen, state.fullPlanNewSince, state.fullPlanAutoStrong, state.fullPlanWeakSince].forEach(o => { if (o) delete o[n]; });
+}
+
 function fpRevCtxFromState() {
   if (!state.fullPlanSegs) state.fullPlanSegs = {};
   if (!state.fullPlanQSeen) state.fullPlanQSeen = {};
@@ -6480,7 +6535,7 @@ function fpRevCtxFromState() {
   if (!state.fullPlanWeakSince) state.fullPlanWeakSince = {};
   return {
     segs: state.fullPlanSegs, qSeen: state.fullPlanQSeen, memorized: state.memorized,
-    levels: state.levels, newArba3: state.newArba3, autoStrong: state.fullPlanAutoStrong,
+    levels: state.levels, newArba3: state.newArba3, newSince: fpStateNewSince(), cur: fpStateRasikhCur(), autoStrong: state.fullPlanAutoStrong,
     weakSince: state.fullPlanWeakSince, revDone: state.fullPlanRevDone || []
   };
 }
@@ -6488,11 +6543,11 @@ function fpRevCtxCopy() {
   const c = fpRevCtxFromState();
   const cp = (o) => JSON.parse(JSON.stringify(o));
   return { segs: cp(c.segs), qSeen: cp(c.qSeen), memorized: c.memorized.slice(), levels: cp(c.levels),
-    newArba3: cp(c.newArba3), autoStrong: cp(c.autoStrong), weakSince: cp(c.weakSince), revDone: c.revDone.slice() };
+    newArba3: cp(c.newArba3), newSince: cp(c.newSince), cur: cp(c.cur), autoStrong: cp(c.autoStrong), weakSince: cp(c.weakSince), revDone: c.revDone.slice() };
 }
 function fpSegFromQuarter(lv, n, ctx, day) {
   const pick = (v) => (v !== undefined ? v : day);
-  if (lv === 'new') return { l: 'new', dn: pick(ctx.newArba3[n]) };
+  if (lv === 'new') return { l: 'new', dn: pick(ctx.newSince[n]) };
   if (lv === 'weak') return { l: 'weak', dw: pick(ctx.weakSince[n]) };
   if (lv === 'rasikh') return { l: 'rasikh' };
   return { l: 'strong', ds: pick(ctx.autoStrong[n]) };
@@ -6500,6 +6555,13 @@ function fpSegFromQuarter(lv, n, ctx, day) {
 // يضمن وجود سجلّ لكل مقطع من الأرباع المحفوظة (المسجّلة يدوياً أو المكتملة)، ويطبّق تغيير المستوى اليدوي للربع
 function fpRevSync(ctx, day) {
   const A = fpAtoms();
+  // ربع كان محفوظاً ثم ألغى المستخدم تحديده: يخرج من المراجعة ويعود إلى جدول الحفظ
+  const mem = new Set(ctx.memorized);
+  Object.keys(ctx.qSeen).forEach(k => {
+    if (mem.has(Number(k))) return;
+    (A.byQ[k] || []).forEach(id => delete ctx.segs[id]);
+    delete ctx.qSeen[k];
+  });
   ctx.memorized.forEach(n => {
     const ids = A.byQ[n] || [];
     const lv = ctx.levels[n] || 'strong';
@@ -6514,6 +6576,7 @@ function fpRevSync(ctx, day) {
     const u = units[uid];
     if (u) u.atomIds.forEach(id => { if (!ctx.segs[id]) ctx.segs[id] = { l: 'new', dn: day }; });
   });
+  if (ctx.revDone) ctx.revDone.length = 0;   // الترحيل مرة واحدة فقط
 }
 function fpRevUnitDoneCtx(u, ctx) { return u.atomIds.every(id => !!ctx.segs[id]); }
 function fpRevNextUnitCtx(ctx) {
@@ -6524,7 +6587,7 @@ function fpRevNextUnitCtx(ctx) {
 // اكتمال ورد حفظ: كل مقاطعه تدخل «جديد» اليوم، وأي ربع اكتملت مقاطعه كلها يُضاف إلى المحفوظ
 function fpRevCompleteUnitCtx(ctx, u, day) {
   const A = fpAtoms();
-  u.atomIds.forEach(id => { if (!ctx.segs[id]) ctx.segs[id] = { l: 'new', dn: day }; });
+  u.atomIds.forEach(id => { if (!ctx.segs[id]) ctx.segs[id] = { l: 'new', dn: day + 1 }; });
   const completed = [];
   u.quarters.forEach(n => {
     if (ctx.memorized.includes(n)) return;
@@ -6536,13 +6599,11 @@ function fpRevCompleteUnitCtx(ctx, u, day) {
   });
   return completed;
 }
-// انتقالات نهاية اليوم — نفس مدد الخطة العادية (جديد 7 أيام ← متين 28 يوماً ← راسخ، وضعيف 14 يوماً ← متين)
+// انتقالات نهاية اليوم: «جديد» 7 أيام متتالية ثم «راسخ» مباشرة (وما بقي «متيناً» من قبل يصير راسخاً)
 function fpRevEndOfDay(ctx, day) {
   Object.keys(ctx.segs).forEach(k => {
     const sg = ctx.segs[k];
-    if (sg.l === 'new' && (day - sg.dn) >= 6) { sg.l = 'strong'; sg.ds = day; delete sg.dn; }
-    else if (sg.l === 'weak' && (day - (sg.dw !== undefined ? sg.dw : day)) >= FULLPLAN_WEAK_DAYS) { sg.l = 'strong'; sg.ds = day; delete sg.dw; }
-    else if (sg.l === 'strong' && sg.ds !== undefined && (day - sg.ds) >= 28) { sg.l = 'rasikh'; delete sg.ds; }
+    if ((sg.l === 'new' && (day - sg.dn) >= 6) || sg.l === 'strong') { sg.l = 'rasikh'; delete sg.dn; delete sg.ds; }
   });
 }
 // يعكس حالة المقاطع على مستوى الربع (ليبقى باقي التطبيق متسقاً)
@@ -6562,34 +6623,31 @@ function fpRevMirror(ctx) {
     ctx.qSeen[n] = low;
     if (low === 'new') {
       ids.forEach(id => { const sg = ctx.segs[id]; if (sg && sg.l === 'new' && (minDn === null || sg.dn < minDn)) minDn = sg.dn; });
-      ctx.newArba3[n] = minDn;
+      if (ctx.newArba3[n] === undefined) ctx.newArba3[n] = state.currentDay || 1;
+      ctx.newSince[n] = minDn;
     } else {
       delete ctx.newArba3[n];
+      delete ctx.newSince[n];
     }
   });
 }
-// قوائم المراجعة ليوم معيّن من حالة المقاطع
+// قوائم المراجعة ليوم معيّن من حالة المقاطع: كل ما ليس «جديداً» يُراجَع مع الراسخ
 function fpRevLists(ctx, day) {
   const A = fpAtoms();
-  const byL = { new: [], strong: [], weak: [], rasikh: [] };
-  Object.keys(ctx.segs).forEach(k => { const sg = ctx.segs[k]; if (byL[sg.l]) byL[sg.l].push(Number(k)); });
-  Object.keys(byL).forEach(k => byL[k].sort((x, y) => x - y));
+  const newIds = [], rasikhIds = [];
+  Object.keys(ctx.segs).map(Number).sort((x, y) => x - y).forEach(id => (ctx.segs[id].l === 'new' ? newIds : rasikhIds).push(id));
   const newReviewToday = [];
   let run = null;
-  byL.new.forEach(id => {
+  newIds.forEach(id => {
     const at = A.list[id], dn = ctx.segs[id].dn;
     if (run && run.n === at.n && run.to + 1 === at.st && run.dn === dn) run.to = at.en;
     else { run = { n: at.n, from: at.st, to: at.en, dn }; newReviewToday.push(run); }
   });
   newReviewToday.forEach(it => { it.dayOfNew = Math.min(7, (day - it.dn) + 1); });
-  const dW = (day - 1) % 7;
+  const R = fpRasikhToday(ctx.cur, rasikhIds, day);
   return {
-    newReviewToday,
-    rasikhItems: fpDayItemsIds(byL.rasikh, 30, [(day - 1) % 30]),
-    strongItems: fpDayItemsIds(byL.strong, 7, [(day - 1) % 7]),
-    weakItems: fpDayItemsIds(byL.weak, 7, [dW, (dW + 2) % 7, (dW + 4) % 7]),
-    rasikhDayNo: ((day - 1) % 30) + 1,
-    allDone: Object.keys(ctx.segs).length >= A.list.length && Object.keys(ctx.segs).every(k => ctx.segs[k].l === 'rasikh')
+    newReviewToday, rasikhItems: R.items, rasikhDayNo: R.dayNo, rasikhLast: R.last,
+    allDone: Object.keys(ctx.segs).length >= A.list.length && !newIds.length
   };
 }
 function fpRevGetTodayTasks() {
@@ -6604,11 +6662,7 @@ function fpRevGetTodayTasks() {
     const dayOfN = Math.min(totalDays, (day - (state.fullPlanCurrentStartDay || day)) + 1);
     newTask = { n: u.quarters[0], dayOfN, totalDays, unit: u };
   }
-  return {
-    newTask, rasikhToday: fpItemNums(L.rasikhItems), strongToday: fpItemNums(L.strongItems), weakToday: fpItemNums(L.weakItems),
-    newAll: [], newReviewToday: L.newReviewToday,
-    rasikhItems: L.rasikhItems, strongItems: L.strongItems, weakItems: L.weakItems, rasikhDayNo: L.rasikhDayNo
-  };
+  return { newTask, newReviewToday: L.newReviewToday, rasikhItems: L.rasikhItems, rasikhDayNo: L.rasikhDayNo };
 }
 // محاكاة الخطة العكسية كاملة يوماً بيوم دون المساس بالبيانات المحفوظة
 function fullPlanSimulateReverse() {
@@ -6638,11 +6692,10 @@ function fullPlanSimulateReverse() {
     }
     rows.push({
       day, offset: day - startDay, newTask,
-      rasikhNums: fpItemNums(L.rasikhItems), strongNums: fpItemNums(L.strongItems), weakNums: fpItemNums(L.weakItems),
-      newReviewNums: L.newReviewToday,
-      rasikhItems: L.rasikhItems, strongItems: L.strongItems, weakItems: L.weakItems, rasikhDayNo: L.rasikhDayNo,
+      newReviewNums: L.newReviewToday, rasikhItems: L.rasikhItems, rasikhDayNo: L.rasikhDayNo,
       memorizedCount: ctx.memorized.length
     });
+    fpRasikhAdvance(ctx.cur, L.rasikhLast);
     if (currentUnit && (day - (currentStartDay || day) + 1) >= fpRevUnitDays(currentUnit)) {
       fpRevCompleteUnitCtx(ctx, currentUnit, day);
       currentUnit = null;
@@ -6695,29 +6748,6 @@ function fullPlanEnsureCurrentQuarter() {
   state.fullPlanCurrentQuarter = next;
   state.fullPlanCurrentStartDay = next ? (state.fullPlanDay || 1) : null;
 }
-
-// أي ربع "متين" (سواء وصل إليه تلقائياً بعد الحفظ الجديد، أو كان متيناً أصلاً قبل تفعيل الخطة)
-// ولا يوجد له عدّاد شهر بعد، يُسجَّل له بداية عدّ الشهر من هذا اليوم — حتى لا يبقى "متيناً" للأبد
-// دون أن ينتقل تلقائياً إلى "راسخ" بعد 4 أسابيع من المراجعة الأسبوعية
-function fullPlanBackfillAutoStrong(memorized, levels, newArba3, autoStrong, day) {
-  memorized.forEach(n => {
-    if (!newArba3[n] && (levels[n] || 'strong') === 'strong' && autoStrong[n] === undefined) {
-      autoStrong[n] = day;
-    }
-  });
-}
-
-// مدة بقاء الربع "ضعيفاً" (بأيام الخطة) قبل ترقيته تلقائياً إلى "متين" (ثم راسخ بعد 28 يوماً)
-const FULLPLAN_WEAK_DAYS = 14;
-// يسجّل بداية عدّ الضعيف لكل ربع ضعيف، ويحذف السجل إن لم يعد الربع ضعيفاً
-function fullPlanWeakSync(memorized, levels, newArba3, weakSince, day) {
-  memorized.forEach(n => {
-    const isWeak = !newArba3[n] && levels[n] === 'weak';
-    if (isWeak && weakSince[n] === undefined) weakSince[n] = day;
-    if (!isWeak && weakSince[n] !== undefined) delete weakSince[n];
-  });
-}
-
 
 // ============================================================
 // توزيع المراجعة على الأيام مع احترام بدايات السور
@@ -6799,7 +6829,9 @@ function fpBuildGroupsIds(ids, chunk) {
     count++;
     if (count >= chunk) {
       const hasNext = bi < blocks.length - 1;
-      const sp = hasNext ? fpAtomSplit(blocks[bi]) : -1;
+      // لا يُعاد تقسيم ما بقي من ربع قُسم من قبل، حتى لا يتفتّت إلى سورة قصيرة كل يوم
+      const whole = blocks[bi][0] === fpAtoms().byQ[list[blocks[bi][0]].n][0];
+      const sp = hasNext && whole ? fpAtomSplit(blocks[bi]) : -1;
       if (sp > 0) {
         cur[cur.length - 1] = blocks[bi].slice(0, sp);
         groups.push(cur);
@@ -6852,18 +6884,6 @@ function fpDayItemsIds(ids, cycleLen, groupIdxs) {
   out.sort((x, y) => x.from - y.from);
   return out;
 }
-// نفس الشيء لقائمة أرباع (أرقام) في الاتجاه العادي: كل أجزاء الربع تدخل المراجعة
-function fpDayItems(list, cycleLen, groupIdxs) {
-  const byQ = fpAtoms().byQ;
-  const ids = [];
-  list.forEach(n => (byQ[n] || []).forEach(id => ids.push(id)));
-  return fpDayItemsIds(ids, cycleLen, groupIdxs);
-}
-function fpItemNums(items) {
-  const seen = new Set(), out = [];
-  items.forEach(it => { if (!seen.has(it.n)) { seen.add(it.n); out.push(it.n); } });
-  return out;
-}
 // وصف مدى الآيات: «سورة البقرة آية 283 إلى 286»
 function fpRangeText(from, to) {
   const g = fpGeo();
@@ -6890,18 +6910,39 @@ function fpItemText(it) {
   return { name, meta: 'جزء من الربع — ' + fpRangeText(from, to) };
 }
 
-// يوزّع قائمة أرقام (مرتّبة تصاعدياً) على أيام الدورة في مجموعات متتالية بدلاً من التوزيع
-// حسب باقي قسمة رقم الربع نفسه — بحيث يراجَع الربع 1 و2 و3 في يوم واحد، ثم 4 و5 و6 في اليوم التالي وهكذا،
-// بدل أن يتوزّعوا بشكل متقطّع (كالربع 1 مع 31 في يوم، ثم 2 مع 32 في يوم آخر).
-// يعيد Map من رقم الربع إلى رقم مجموعته (0..cycleLen-1).
-function fullPlanChunkGroups(sortedList, cycleLen) {
-  const groups = new Map();
-  if (!sortedList.length) return groups;
-  const chunkSize = Math.ceil(sortedList.length / cycleLen);
-  sortedList.forEach((n, idx) => {
-    groups.set(n, Math.floor(idx / chunkSize));
-  });
-  return groups;
+// ============================================================
+// الراسخ: كل 15 يوماً أو كل شهر (باختيار المستخدم) بترتيب المصحف
+// cur = { start: أول يوم في الدورة, ptr: آخر موضع روجع فيها } — كل يوم يأخذ نصيبه مما بعد ptr،
+// فلا يرجع إلى الخلف ولا يتكرر شيء داخل الدورة، وما دخل خلف الموضع يُراجَع أول الدورة التالية
+// ============================================================
+function fpRasikhCycle() { return state.fullPlanRasikhDays === 30 ? 30 : 15; }
+function fpRasikhCycleText() { return fpRasikhCycle() === 30 ? 'كل شهر' : 'كل 15 يوماً'; }
+function setFullPlanRasikhDays(days) {
+  if (fpRasikhCycle() === days) return;
+  state.fullPlanRasikhDays = days;
+  state.fullPlanRasikhCur = { start: null, ptr: -1 };   // تبدأ دورة جديدة من اليوم
+  saveState();
+  renderFullPlanSettings();
+  renderFullPlan();
+  showToast('الراسخ الآن يُراجَع ' + fpRasikhCycleText());
+}
+function fpStateRasikhCur() { return state.fullPlanRasikhCur || (state.fullPlanRasikhCur = { start: null, ptr: -1 }); }
+function fpRasikhToday(cur, ids, day) {
+  if (cur.start === null || day < cur.start || day - cur.start >= fpRasikhCycle()) {
+    if (!ids.length) return { items: [], dayNo: 1, last: null };
+    cur.start = day; cur.ptr = -1;
+  }
+  const remaining = ids.filter(id => id > cur.ptr).sort((x, y) => x - y);
+  const group = fpChunkPlanIds(remaining, fpRasikhCycle() - (day - cur.start))[0] || [];
+  const today = [].concat(...group);
+  return { items: fpIdsToItems(today), dayNo: day - cur.start + 1, last: today.length ? today[today.length - 1] : null };
+}
+function fpRasikhAdvance(cur, last) { if (last !== null) cur.ptr = last; }
+function fpQuarterIds(nums) {
+  const byQ = fpAtoms().byQ;
+  const ids = [];
+  nums.slice().sort((a, b) => a - b).forEach(n => (byQ[n] || []).forEach(id => ids.push(id)));
+  return ids;
 }
 
 // يبني مهام اليوم: الحفظ الجديد + مراجعات راسخ/متين/ضعيف حسب دورانها الخاص
@@ -6910,24 +6951,8 @@ function fullPlanGetTodayTasks() {
   if (state.fullPlanDirection === 'reverse') return fpRevGetTodayTasks();
   const day = state.fullPlanDay || 1;
   const newMap = state.newArba3 || {};
-  const memorizedNoNew = state.memorized.filter(n => !newMap[n]);
-
-  const rasikhAll = memorizedNoNew.filter(n => (state.levels[n] || 'strong') === 'rasikh').sort((a,b)=>a-b);
-  const strongAll = memorizedNoNew.filter(n => (state.levels[n] || 'strong') === 'strong').sort((a,b)=>a-b);
-  const weakAll   = memorizedNoNew.filter(n => (state.levels[n] || 'strong') === 'weak').sort((a,b)=>a-b);
-  const newAll    = state.memorized.filter(n => !!newMap[n]);
-
-  // راسخ: مرة كل 30 يوماً — موزّع بالترتيب في مجموعات متتالية (1،2،3 ثم 4،5،6 ...) بدل التوزيع حسب باقي قسمة رقم الربع
-  const rasikhItems = fpDayItems(rasikhAll, 30, [(day - 1) % 30]);
-  const rasikhToday = fpItemNums(rasikhItems);
-  const rasikhDayNo = ((day - 1) % 30) + 1;
-  // متين: مرة كل 7 أيام — نفس فكرة التوزيع بالمجموعات المتتالية
-  const strongItems = fpDayItems(strongAll, 7, [(day - 1) % 7]);
-  const strongToday = fpItemNums(strongItems);
-  // ضعيف: 3 مرات كل 7 أيام — مجموعة الربع الأساسية تتكرر 3 مرات أسبوعياً (كل يومين تقريباً)
-  const dW = (day - 1) % 7;
-  const weakItems = fpDayItems(weakAll, 7, [dW, (dW + 2) % 7, (dW + 4) % 7]);
-  const weakToday = fpItemNums(weakItems);
+  const since = fpStateNewSince();
+  const R = fpRasikhToday(fpStateRasikhCur(), fpQuarterIds(state.memorized.filter(n => !newMap[n])), day);
 
   let newTask = null;
   if (state.fullPlanCurrentQuarter) {
@@ -6938,143 +6963,69 @@ function fullPlanGetTodayTasks() {
   }
 
   // مراجعة الجديد اليوم: كل ربع دخل مرحلة "جديد" (بعد إتمام حفظه) ولم يكمل بعد 7 أيام مراجعة متتالية
-  const newReviewToday = newAll.map(n => ({
+  const newReviewToday = state.memorized.filter(n => !!newMap[n]).map(n => ({
     n,
-    dayOfNew: Math.min(7, (day - (newMap[n] || day)) + 1)
+    dayOfNew: Math.min(7, (day - since[n]) + 1)
   }));
 
-  return { newTask, rasikhToday, strongToday, weakToday, newAll, newReviewToday, rasikhItems, strongItems, weakItems, rasikhDayNo };
+  return { newTask, newReviewToday, rasikhItems: R.items, rasikhDayNo: R.dayNo, rasikhLast: R.last };
 }
 
 // يحاكي الخطة الكاملة يوماً بيوم بدءاً من الحالة الحالية دون المساس ببيانات المستخدم المحفوظة،
-// ويطبّق نفس منطق الانتقالات الفعلي (جديد 7 أيام ← متين ← بعد شهر راسخ) حتى يتم حفظ كل الأرباع الـ240
-// وتثبيت آخر ربع منها. تُستخدم لعرض/تصدير "الخطة الكاملة" الفعلية لا مجرد خطة اليوم.
+// بنفس منطق الانتقالات الفعلي (جديد 7 أيام ← راسخ كل 15 يوماً) حتى يتم حفظ كل الأرباع وتصير راسخة
 function fullPlanSimulateComplete() {
   if (state.fullPlanDirection === 'reverse') return fullPlanSimulateReverse();
   const totalDaysPerNew = state.fullPlanNewDays || 3;
   const startDay = state.fullPlanDay || 1;
   let day = startDay;
 
-  // نسخ الحالة الحالية بالكامل — لا نلمس state الأصلي إطلاقاً
-  let memorized = [...state.memorized];
-  let levels = Object.assign({}, state.levels);
-  let newArba3 = Object.assign({}, state.newArba3 || {});
-  let autoStrong = Object.assign({}, state.fullPlanAutoStrong || {});
+  const memorized = [...state.memorized];
+  const newArba3 = Object.assign({}, state.newArba3 || {});
+  const newSince = Object.assign({}, fpStateNewSince());
+  const cur = Object.assign({}, fpStateRasikhCur());
   let currentQuarter = state.fullPlanCurrentQuarter;
   let currentStartDay = state.fullPlanCurrentStartDay;
-  fullPlanBackfillAutoStrong(memorized, levels, newArba3, autoStrong, startDay);
-  let weakSince = Object.assign({}, state.fullPlanWeakSince || {});
-  fullPlanWeakSync(memorized, levels, newArba3, weakSince, startDay);
 
-  function nextUnmemorized() {
-    const memSet = new Set(memorized);
-    for (let n = 1; n <= 240; n++) if (!memSet.has(n)) return n;
-    return null;
-  }
   function ensureCurrent() {
     if (currentQuarter && !memorized.includes(currentQuarter)) return;
-    const next = nextUnmemorized();
+    const memSet = new Set(memorized);
+    let next = null;
+    for (let n = 1; n <= 240; n++) if (!memSet.has(n)) { next = n; break; }
     currentQuarter = next;
     currentStartDay = next ? day : null;
   }
   ensureCurrent();
 
-  const MAX_DAYS = 3650; // حد أقصى للأمان (~10 سنوات) يمنع أي حلقة لا نهائية
   const rows = [];
-  let iterations = 0;
-  let completed = false;
-
-  while (iterations < MAX_DAYS) {
+  let iterations = 0, completed = false;
+  while (iterations < 3650) {
     iterations++;
     ensureCurrent();
-
-    const memorizedNoNew = memorized.filter(n => !newArba3[n]);
-    const rasikhAll = memorizedNoNew.filter(n => (levels[n] || 'strong') === 'rasikh').sort((a,b)=>a-b);
-    const strongAll = memorizedNoNew.filter(n => (levels[n] || 'strong') === 'strong').sort((a,b)=>a-b);
-    const weakAll   = memorizedNoNew.filter(n => (levels[n] || 'strong') === 'weak').sort((a,b)=>a-b);
-
-    const rasikhItems = fpDayItems(rasikhAll, 30, [(day - 1) % 30]);
-    const rasikhToday = fpItemNums(rasikhItems);
-    const rasikhDayNo = ((day - 1) % 30) + 1;
-    const strongItems = fpDayItems(strongAll, 7, [(day - 1) % 7]);
-    const strongToday = fpItemNums(strongItems);
-    const dW = (day - 1) % 7;
-    const weakItems = fpDayItems(weakAll, 7, [dW, (dW + 2) % 7, (dW + 4) % 7]);
-    const weakToday = fpItemNums(weakItems);
-
+    const R = fpRasikhToday(cur, fpQuarterIds(memorized.filter(n => !newArba3[n])), day);
     let newTask = null;
     if (currentQuarter) {
       const dayOfN = Math.min(totalDaysPerNew, (day - (currentStartDay || day)) + 1);
       newTask = { n: currentQuarter, dayOfN, totalDays: totalDaysPerNew };
     }
+    const newReviewToday = Object.keys(newArba3).map(nStr => ({ n: Number(nStr), dayOfNew: Math.min(7, (day - newSince[nStr]) + 1) }));
+    rows.push({ day, offset: day - startDay, newTask, newReviewNums: newReviewToday,
+      rasikhItems: R.items, rasikhDayNo: R.dayNo, memorizedCount: memorized.length });
 
-    const newReviewToday = Object.keys(newArba3).map(nStr => {
-      const n = Number(nStr);
-      return { n, dayOfNew: Math.min(7, (day - newArba3[nStr]) + 1) };
-    });
-
-    rows.push({
-      day,
-      offset: day - startDay,
-      newTask,
-      rasikhNums: rasikhToday,
-      strongNums: strongToday,
-      weakNums: weakToday,
-      rasikhItems, strongItems, weakItems, rasikhDayNo,
-      newReviewNums: newReviewToday,
-      memorizedCount: memorized.length
-    });
-
-    // تطبيق انتقالات نهاية اليوم — مطابقة تماماً لمنطق fullPlanMarkDone الفعلي
-    if (currentQuarter) {
-      const n = currentQuarter;
-      const sDay = currentStartDay || day;
-      if ((day - sDay + 1) >= totalDaysPerNew) {
-        if (!memorized.includes(n)) memorized.push(n);
-        levels[n] = 'new';
-        newArba3[n] = day;
-        currentQuarter = null;
-      }
+    // انتقالات نهاية اليوم — مطابقة لمنطق fullPlanMarkDone الفعلي
+    fpRasikhAdvance(cur, R.last);
+    if (currentQuarter && (day - (currentStartDay || day) + 1) >= totalDaysPerNew) {
+      if (!memorized.includes(currentQuarter)) memorized.push(currentQuarter);
+      newArba3[currentQuarter] = day;
+      newSince[currentQuarter] = day + 1;
+      currentQuarter = null;
     }
     Object.keys(newArba3).forEach(nStr => {
-      const n = Number(nStr);
-      const addedDay = newArba3[nStr];
-      if ((day - addedDay) >= 6) {
-        levels[n] = 'strong';
-        autoStrong[n] = day;
-        delete newArba3[nStr];
-      }
-    });
-    Object.keys(weakSince).forEach(nStr => {
-      const n = Number(nStr);
-      if (levels[n] === 'weak' && (day - weakSince[nStr]) >= FULLPLAN_WEAK_DAYS) {
-        levels[n] = 'strong';
-        autoStrong[n] = day;
-      }
-      if (levels[n] !== 'weak') delete weakSince[nStr];
-    });
-    Object.keys(autoStrong).forEach(nStr => {
-      const n = Number(nStr);
-      const becameStrongDay = autoStrong[nStr];
-      if (levels[n] === 'strong' && (day - becameStrongDay) >= 28) {
-        levels[n] = 'rasikh';
-        delete autoStrong[nStr];
-      }
+      if ((day - newSince[nStr]) >= 6) { delete newArba3[nStr]; delete newSince[nStr]; }
     });
 
     day++;
     ensureCurrent();
-    const stillNew = Object.keys(newArba3).length > 0;
-    // لا تكتمل الخطة بمجرد خروج آخر ربع من "جديد" إلى "متين" — بل يجب أن يصل كل ربع فعلاً
-    // إلى "راسخ" (أو يبقى "ضعيف" إن كان المستخدم صنّفه يدوياً كذلك، فهذا يحتاج قراره هو لا مرور الوقت)
-    const allSettled = memorized.length >= 240 && memorized.every(n => {
-      const lvl = levels[n] || 'strong';
-      return lvl === 'rasikh';
-    });
-    if (allSettled && !stillNew && !currentQuarter) {
-      completed = true;
-      break;
-    }
+    if (memorized.length >= 240 && !Object.keys(newArba3).length && !currentQuarter) { completed = true; break; }
   }
 
   return { rows, completed, startDay, totalDays: iterations };
@@ -7089,7 +7040,7 @@ function renderFullPlan() {
     return;
   }
 
-  const { newTask, rasikhToday, strongToday, weakToday, newReviewToday, rasikhItems, strongItems, weakItems, rasikhDayNo } = fullPlanGetTodayTasks();
+  const { newTask, newReviewToday, rasikhItems, rasikhDayNo } = fullPlanGetTodayTasks();
   let html = `<div class="sched-header" style="margin-bottom:14px;">
     <div class="sched-title" style="font-size:16px;">خطة اليوم</div>
     <button class="pdf-btn" id="exportFullPlanPdfBtn" onclick="exportFullPlanPDF()">⬇️ تحميل الخطة الكاملة</button>
@@ -7147,12 +7098,10 @@ function renderFullPlan() {
     return h;
   };
 
-  html += newReviewSection('🌱 مراجعة الجديد اليوم (نحو المتين)', newReviewToday, '#3b82f6');
-  html += section('🥇 مراجعة راسخ اليوم', rasikhItems, 'var(--gold)', 'يوم ' + rasikhDayNo + ' من 30');
-  html += section('🟢 مراجعة متين اليوم', strongItems, 'var(--green)');
-  html += section('🔴 مراجعة ضعيف اليوم', weakItems, '#f85149');
+  html += newReviewSection('🌱 مراجعة الجديد اليوم (7 أيام متتالية)', newReviewToday, '#3b82f6');
+  html += section('🥇 مراجعة راسخ اليوم', rasikhItems, 'var(--gold)', 'يوم ' + rasikhDayNo + ' من ' + fpRasikhCycle());
 
-  if (!rasikhToday.length && !strongToday.length && !weakToday.length && !newReviewToday.length && !newTask) {
+  if (!rasikhItems.length && !newReviewToday.length && !newTask) {
     html += `<div class="quran-guide-card"><div class="quran-guide-row"><span>لا توجد مراجعات مجدولة اليوم 🎉</span></div></div>`;
   }
 
@@ -7164,6 +7113,7 @@ function renderFullPlan() {
 function fullPlanMarkDoneReverse(day) {
   const ctx = fpRevCtxFromState();
   fpRevSync(ctx, day);
+  fpRasikhAdvance(ctx.cur, fpRevLists(ctx, day).rasikhLast);
   const u = state.fullPlanCurrentUnit != null ? fpRevUnits().units[state.fullPlanCurrentUnit] : null;
   if (u && (day - (state.fullPlanCurrentStartDay || day) + 1) >= fpRevUnitDays(u)) {
     const completed = fpRevCompleteUnitCtx(ctx, u, day);
@@ -7185,13 +7135,12 @@ function fullPlanMarkDone() {
   state.fullPlanLastDoneDate = todayStr();
   const day = state.fullPlanDay || 1;
   if (state.fullPlanDirection === 'reverse') { fullPlanMarkDoneReverse(day); return; }
-  if (!state.fullPlanAutoStrong) state.fullPlanAutoStrong = {};
-  fullPlanBackfillAutoStrong(state.memorized, state.levels, state.newArba3 || {}, state.fullPlanAutoStrong, day);
-  if (!state.fullPlanWeakSince) state.fullPlanWeakSince = {};
-  fullPlanWeakSync(state.memorized, state.levels, state.newArba3 || {}, state.fullPlanWeakSince, day);
+  const rasikhLast = fullPlanGetTodayTasks().rasikhLast;
+  const newSince = fpStateNewSince();
+  fpRasikhAdvance(fpStateRasikhCur(), rasikhLast);
 
   // هل اكتمل عدد أيام حفظ الربع الجديد؟ إن اكتمل انقله لـ"جديد" (7 أيام متتالية) في نظام الأرباع المشترك
-  if (state.fullPlanDirection !== 'reverse' && state.fullPlanCurrentQuarter) {
+  if (state.fullPlanCurrentQuarter) {
     const n = state.fullPlanCurrentQuarter;
     const totalDays = state.fullPlanNewDays || 3;
     const startDay = state.fullPlanCurrentStartDay || day;
@@ -7200,50 +7149,28 @@ function fullPlanMarkDone() {
       if (!state.levels) state.levels = {};
       if (!state.newArba3) state.newArba3 = {};
       state.levels[n] = 'new';
-      state.newArba3[n] = day; // يبدأ عدّ الـ7 أيام من عدّاد الخطة الكاملة الخاص بها
+      state.newArba3[n] = state.currentDay || 1;
+      newSince[n] = day + 1; // أول أيام المراجعة السبعة هو الغد
       state.fullPlanCurrentQuarter = null;
       showToast('🌱 أُضيف الربع ' + n + ' لدورة الحفظ الجديد (7 أيام)');
     }
   }
 
-  // ترقية أي "جديد" أكمل 7 أيام ضمن عدّاد الخطة الكاملة إلى "متين"
-  if (state.newArba3) {
-    Object.keys(state.newArba3).forEach(nStr => {
-      const n = Number(nStr);
-      const addedDay = state.newArba3[nStr];
-      if ((day - addedDay) >= 6) {
-        state.levels[n] = 'strong';
-        delete state.newArba3[nStr];
-        if (!state.fullPlanAutoStrong) state.fullPlanAutoStrong = {};
-        state.fullPlanAutoStrong[n] = day; // يبدأ عدّ شهر "المتين" قبل الانتقال التلقائي إلى "راسخ"
-        showToast('🌟 انتقل الربع ' + n + ' إلى الحفظ المتين');
-      }
-    });
-  }
-
-  // ترقية أي ربع "ضعيف" أتم مدة المراجعة المكثفة إلى "متين"
-  Object.keys(state.fullPlanWeakSince).forEach(nStr => {
+  // «جديد» أكمل 7 أيام ← «راسخ» مباشرة
+  Object.keys(state.newArba3 || {}).forEach(nStr => {
     const n = Number(nStr);
-    if (state.levels[n] === 'weak' && (day - state.fullPlanWeakSince[nStr]) >= FULLPLAN_WEAK_DAYS) {
-      state.levels[n] = 'strong';
-      state.fullPlanAutoStrong[n] = day;
-      showToast('💪 انتقل الربع ' + n + ' من الضعيف إلى الحفظ المتين');
+    if ((day - newSince[nStr]) >= 6) {
+      state.levels[n] = 'rasikh';
+      delete state.newArba3[nStr];
+      delete newSince[nStr];
+      showToast('🏅 انتقل الربع ' + n + ' إلى الحفظ الراسخ');
     }
-    if (state.levels[n] !== 'weak') delete state.fullPlanWeakSince[nStr];
   });
-
-  // ترقية أي ربع أتم 4 أسابيع (28 يوماً = 4 مراجعات أسبوعية) "متيناً" ضمن الخطة الكاملة تلقائياً إلى "راسخ"
-  if (state.fullPlanAutoStrong) {
-    Object.keys(state.fullPlanAutoStrong).forEach(nStr => {
-      const n = Number(nStr);
-      const becameStrongDay = state.fullPlanAutoStrong[nStr];
-      if ((state.levels[n] === 'strong') && (day - becameStrongDay) >= 28) {
-        state.levels[n] = 'rasikh';
-        delete state.fullPlanAutoStrong[nStr];
-        showToast('🏅 انتقل الربع ' + n + ' إلى الحفظ الراسخ');
-      }
-    });
-  }
+  // ما رقّته الخطة سابقاً إلى «متين» يصير راسخاً
+  Object.keys(state.fullPlanAutoStrong || {}).forEach(nStr => {
+    if (state.levels[nStr] === 'strong') state.levels[nStr] = 'rasikh';
+    delete state.fullPlanAutoStrong[nStr];
+  });
 
   state.fullPlanDay = day + 1;
   fullPlanEnsureCurrentQuarter();
@@ -8955,12 +8882,10 @@ function exportFullPlanPDF() {
       : `<span class="sched-empty">—</span>`;
     return `<tr>
       <td class="sched-day-num">${r.offset + 1}</td>
-      <td style="font-size:11px;white-space:nowrap;">${fmtDate(rowDate)}<div class="sched-rub-meta" style="white-space:normal;margin-top:4px;font-weight:700;">🔎 مراجعة: ${r.newReviewNums.length + r.rasikhItems.length + r.strongItems.length + r.weakItems.length} ربع</div></td>
+      <td style="font-size:11px;white-space:nowrap;">${fmtDate(rowDate)}<div class="sched-rub-meta" style="white-space:normal;margin-top:4px;font-weight:700;">🔎 مراجعة: ${new Set([...r.newReviewNums, ...r.rasikhItems].map(it => it.n)).size} ربع</div></td>
       <td>${newCell}</td>
       <td>${newReviewCell(r.newReviewNums)}</td>
-      <td>${listCell(r.rasikhItems, 'يوم ' + r.rasikhDayNo + ' من 30')}</td>
-      <td>${listCell(r.strongItems)}</td>
-      <td>${listCell(r.weakItems)}</td>
+      <td>${listCell(r.rasikhItems, 'يوم ' + r.rasikhDayNo + ' من ' + fpRasikhCycle())}</td>
     </tr>`;
   }).join('');
 
@@ -8996,7 +8921,7 @@ function exportFullPlanPDF() {
     ${sim.completed
       ? `تحتاج تقريباً <strong>${lastOffset}</strong> يوماً (~${monthsApprox} شهراً) حتى يختم حفظ القرآن كاملاً <strong>ويصبح كل ربع منه راسخاً</strong>، أي نحو <strong>${finishStr}</strong> بإذن الله.`
       : `الخطة تتجاوز 10 سنوات في هذا العرض، وهذا تقدير جزئي فقط — فكّر بتقليل عدد أيام حفظ الربع الجديد لتسريع الختم.`}<br>
-    بعد حفظ كل ربع جديد (7 أيام متتالية) ينتقل تلقائياً لمراجعة متين أسبوعياً مدة شهر، ثم راسخ مرة شهرياً — والجدول أدناه يستمر حتى يصبح كل ربع راسخاً فعلاً، لا يتوقف عند إتمام الحفظ فقط.
+    ما تحفظه يُراجَع 7 أيام متتالية، ثم ينتقل إلى الراسخ الذي يُراجَع ${fpRasikhCycleText()} بترتيب المصحف.
   </div>
   <table>
     <thead>
@@ -9004,10 +8929,8 @@ function exportFullPlanPDF() {
         <th style="width:40px">اليوم</th>
         <th style="width:90px">التاريخ</th>
         <th style="width:140px">الحفظ الجديد</th>
-        <th>مراجعة الجديد (نحو المتين)</th>
+        <th>مراجعة الجديد (7 أيام)</th>
         <th>مراجعة راسخ</th>
-        <th>مراجعة متين</th>
-        <th>مراجعة ضعيف</th>
       </tr>
     </thead>
     <tbody>${rowsHTML}</tbody>
