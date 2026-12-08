@@ -3333,7 +3333,9 @@ let state = {
   fullPlanCurrentStartDay: null,  // قيمة fullPlanDay عند بدء حفظ هذا الربع
   fullPlanDirection: 'forward',   // اتجاه الحفظ: 'forward' من البقرة إلى الناس | 'reverse' من الناس إلى البقرة
   fullPlanCurrentUnit: null,      // (الاتجاه العكسي) رقم وحدة الحفظ الحالية
-  fullPlanRevDone: [],            // (الاتجاه العكسي) أرقام الوحدات التي اكتمل حفظها
+  fullPlanRevDone: [],            // (قديم) أرقام الوحدات التي اكتمل حفظها — يُرحَّل تلقائياً إلى fullPlanSegs
+  fullPlanSegs: {},               // (الاتجاه العكسي) حالة مراجعة كل مقطع محفوظ: id -> {l, dn, ds, dw}
+  fullPlanQSeen: {},              // (الاتجاه العكسي) آخر مستوى مُطبَّق لكل ربع، لاكتشاف تغيير المستخدم اليدوي
   fullPlanLastDoneDate: null,     // آخر تاريخ (YYYY-MM-DD) ضُغط فيه "تمت مراجعة اليوم" في الخطة الكاملة
   fullPlanWeakSince: {},       // n -> fullPlanDay الذي بدأ فيه الربع "ضعيفاً" (لترقيته تلقائياً إلى متين بعد مدة)
   fullPlanAutoStrong: {},      // n -> fullPlanDay الذي أصبح فيه الربع "متين" تلقائياً (لحساب شهر قبل ترقيته إلى راسخ)
@@ -6427,86 +6429,230 @@ function changeFullPlanDays(delta) {
 let _fpRevUnitsCache = null;
 function fpRevUnits() {
   if (_fpRevUnitsCache) return _fpRevUnitsCache;
-  // الفهرس المطلق للآية = مجموع آيات السور السابقة + رقم الآية
-  const cum = [0];
-  for (let s = 1; s <= 114; s++) cum[s] = cum[s - 1] + SURAH_AYAHS[s];
-  const total = cum[114];
-  const absOf = (s, a) => cum[s - 1] + a;
-  const surahOfAbs = (x) => { let s = 1; while (s < 114 && cum[s] < x) s++; return s; };
-
-  const qStarts = TASMEE_ARBA3.map(q => ({ n: q.n, abs: absOf(q.s, q.a) }));
-  const cutSet = new Set(qStarts.map(q => q.abs));
-  for (let s = 1; s <= 114; s++) cutSet.add(absOf(s, 1));
-  const cuts = Array.from(cutSet).sort((x, y) => x - y);
-
-  const quarterOfAbs = (x) => { let best = qStarts[0]; for (const q of qStarts) { if (q.abs <= x) best = q; else break; } return best; };
-  const qLen = {};
-  qStarts.forEach((q, i) => { qLen[q.n] = (i + 1 < qStarts.length ? qStarts[i + 1].abs : total + 1) - q.abs; });
-
-  // الذرّات: مقاطع متتالية كل منها داخل سورة واحدة وربع واحد
-  const atomsBySurah = {};
-  for (let i = 0; i < cuts.length; i++) {
-    const from = cuts[i];
-    const to = (i + 1 < cuts.length ? cuts[i + 1] : total + 1) - 1;
-    const s = surahOfAbs(from);
-    const q = quarterOfAbs(from);
-    const atom = { s, from: from - cum[s - 1], to: to - cum[s - 1], n: q.n, w: (to - from + 1) / qLen[q.n] };
-    (atomsBySurah[s] = atomsBySurah[s] || []).push(atom);
-  }
-
+  const A = fpAtoms();
+  const bySurah = {};
+  A.list.forEach(at => (bySurah[at.s] = bySurah[at.s] || []).push(at));
   // التسلسل: السور من 114 إلى 1، وداخل كل سورة بالترتيب الطبيعي
   const seq = [];
-  for (let s = 114; s >= 1; s--) (atomsBySurah[s] || []).forEach(a => seq.push(a));
+  for (let sIdx = 114; sIdx >= 1; sIdx--) (bySurah[sIdx] || []).forEach(at => seq.push(at));
 
   // التجميع في وحدات حجمها قرابة ربع واحد
   const units = [];
   let cur = [], acc = 0;
   const close = () => {
     if (!cur.length) return;
-    const quarters = Array.from(new Set(cur.map(a => a.n))).sort((x, y) => x - y);
-    // دمج الذرّات المتجاورة من السورة نفسها في مدى واحد للعرض
+    const quarters = Array.from(new Set(cur.map(at => at.n))).sort((x, y) => x - y);
     const parts = [];
-    cur.forEach(a => {
+    cur.forEach(at => {
       const last = parts[parts.length - 1];
-      if (last && last.s === a.s && last.to + 1 === a.from) last.to = a.to;
-      else parts.push({ s: a.s, from: a.from, to: a.to });
+      if (last && last.s === at.s && last.to + 1 === at.a1) last.to = at.a2;
+      else parts.push({ s: at.s, from: at.a1, to: at.a2 });
     });
     const label = parts.map(pt => (pt.from === 1 && pt.to === SURAH_AYAHS[pt.s])
       ? 'سورة ' + SURAH_NAMES[pt.s] + ' كاملة'
       : 'سورة ' + SURAH_NAMES[pt.s] + ' (آية ' + pt.from + ' إلى ' + pt.to + ')').join(' + ');
-    units.push({ id: units.length, parts, quarters, weight: acc, label });
+    units.push({ id: units.length, parts, quarters, atomIds: cur.map(at => at.id), weight: acc, label });
     cur = []; acc = 0;
   };
-  seq.forEach(a => {
-    if (cur.length && acc + a.w > 1.35) close();
-    cur.push(a); acc += a.w;
+  seq.forEach(at => {
+    if (cur.length && acc + at.w > 1.35) close();
+    cur.push(at); acc += at.w;
     if (acc >= 0.9) close();
   });
   close();
-
-  const quarterUnits = {};
-  units.forEach(u => u.quarters.forEach(n => (quarterUnits[n] = quarterUnits[n] || []).push(u.id)));
-  _fpRevUnitsCache = { units, quarterUnits };
+  _fpRevUnitsCache = { units };
   return _fpRevUnitsCache;
 }
 function fpRevUnitDays(u) { return Math.max(1, Math.round((state.fullPlanNewDays || 3) * u.weight)); }
-function fpRevIsUnitDone(u, doneSet, memSet) { return doneSet.has(u.id) || u.quarters.every(q => memSet.has(q)); }
-function fpRevNextUnit(doneSet, memorized) {
-  const memSet = new Set(memorized);
-  const { units } = fpRevUnits();
-  for (const u of units) if (!fpRevIsUnitDone(u, doneSet, memSet)) return u;
+
+// ============================================================
+// مراجعة الاتجاه العكسي على مستوى «المقاطع» (الذرّات):
+// كل ورد يُحفظ يدخل المراجعة وحده (جديد ← متين ← راسخ) ولو كان جزءاً من ربع،
+// فلا ينتظر اكتمال بقية الربع الذي قد يُحفظ بعد شهور.
+// seg = { l: مستوى المقطع, dn: يوم دخوله «جديد», ds: يوم صار «متيناً», dw: يوم صار «ضعيفاً» }
+// ============================================================
+function fpRevCtxFromState() {
+  if (!state.fullPlanSegs) state.fullPlanSegs = {};
+  if (!state.fullPlanQSeen) state.fullPlanQSeen = {};
+  if (!state.levels) state.levels = {};
+  if (!state.newArba3) state.newArba3 = {};
+  if (!state.fullPlanAutoStrong) state.fullPlanAutoStrong = {};
+  if (!state.fullPlanWeakSince) state.fullPlanWeakSince = {};
+  return {
+    segs: state.fullPlanSegs, qSeen: state.fullPlanQSeen, memorized: state.memorized,
+    levels: state.levels, newArba3: state.newArba3, autoStrong: state.fullPlanAutoStrong,
+    weakSince: state.fullPlanWeakSince, revDone: state.fullPlanRevDone || []
+  };
+}
+function fpRevCtxCopy() {
+  const c = fpRevCtxFromState();
+  const cp = (o) => JSON.parse(JSON.stringify(o));
+  return { segs: cp(c.segs), qSeen: cp(c.qSeen), memorized: c.memorized.slice(), levels: cp(c.levels),
+    newArba3: cp(c.newArba3), autoStrong: cp(c.autoStrong), weakSince: cp(c.weakSince), revDone: c.revDone.slice() };
+}
+function fpSegFromQuarter(lv, n, ctx, day) {
+  const pick = (v) => (v !== undefined ? v : day);
+  if (lv === 'new') return { l: 'new', dn: pick(ctx.newArba3[n]) };
+  if (lv === 'weak') return { l: 'weak', dw: pick(ctx.weakSince[n]) };
+  if (lv === 'rasikh') return { l: 'rasikh' };
+  return { l: 'strong', ds: pick(ctx.autoStrong[n]) };
+}
+// يضمن وجود سجلّ لكل مقطع من الأرباع المحفوظة (المسجّلة يدوياً أو المكتملة)، ويطبّق تغيير المستوى اليدوي للربع
+function fpRevSync(ctx, day) {
+  const A = fpAtoms();
+  ctx.memorized.forEach(n => {
+    const ids = A.byQ[n] || [];
+    const lv = ctx.levels[n] || 'strong';
+    const seen = ctx.qSeen[n];
+    const changed = seen !== undefined && seen !== lv;
+    ids.forEach(id => { if (changed || !ctx.segs[id]) ctx.segs[id] = fpSegFromQuarter(lv, n, ctx, day); });
+    ctx.qSeen[n] = lv;
+  });
+  // ترحيل الأوراد التي اكتملت قبل هذا التعديل
+  const units = fpRevUnits().units;
+  (ctx.revDone || []).forEach(uid => {
+    const u = units[uid];
+    if (u) u.atomIds.forEach(id => { if (!ctx.segs[id]) ctx.segs[id] = { l: 'new', dn: day }; });
+  });
+}
+function fpRevUnitDoneCtx(u, ctx) { return u.atomIds.every(id => !!ctx.segs[id]); }
+function fpRevNextUnitCtx(ctx) {
+  const units = fpRevUnits().units;
+  for (const u of units) if (!fpRevUnitDoneCtx(u, ctx)) return u;
   return null;
 }
-// يسجّل اكتمال وحدة، ويعيد الأرباع التي اكتمل حفظها بذلك
-function fpRevComplete(u, doneSet, memorized) {
-  doneSet.add(u.id);
-  const { quarterUnits } = fpRevUnits();
+// اكتمال ورد حفظ: كل مقاطعه تدخل «جديد» اليوم، وأي ربع اكتملت مقاطعه كلها يُضاف إلى المحفوظ
+function fpRevCompleteUnitCtx(ctx, u, day) {
+  const A = fpAtoms();
+  u.atomIds.forEach(id => { if (!ctx.segs[id]) ctx.segs[id] = { l: 'new', dn: day }; });
   const completed = [];
   u.quarters.forEach(n => {
-    if (memorized.includes(n)) return;
-    if (quarterUnits[n].every(id => doneSet.has(id))) completed.push(n);
+    if (ctx.memorized.includes(n)) return;
+    if ((A.byQ[n] || []).every(id => !!ctx.segs[id])) {
+      ctx.memorized.push(n);
+      ctx.qSeen[n] = ctx.levels[n] || 'strong';
+      completed.push(n);
+    }
   });
   return completed;
+}
+// انتقالات نهاية اليوم — نفس مدد الخطة العادية (جديد 7 أيام ← متين 28 يوماً ← راسخ، وضعيف 14 يوماً ← متين)
+function fpRevEndOfDay(ctx, day) {
+  Object.keys(ctx.segs).forEach(k => {
+    const sg = ctx.segs[k];
+    if (sg.l === 'new' && (day - sg.dn) >= 6) { sg.l = 'strong'; sg.ds = day; delete sg.dn; }
+    else if (sg.l === 'weak' && (day - (sg.dw !== undefined ? sg.dw : day)) >= FULLPLAN_WEAK_DAYS) { sg.l = 'strong'; sg.ds = day; delete sg.dw; }
+    else if (sg.l === 'strong' && sg.ds !== undefined && (day - sg.ds) >= 28) { sg.l = 'rasikh'; delete sg.ds; }
+  });
+}
+// يعكس حالة المقاطع على مستوى الربع (ليبقى باقي التطبيق متسقاً)
+function fpRevMirror(ctx) {
+  const A = fpAtoms();
+  const order = { weak: 0, new: 1, strong: 2, rasikh: 3 };
+  ctx.memorized.forEach(n => {
+    const ids = A.byQ[n] || [];
+    let low = null, minDn = null;
+    ids.forEach(id => {
+      const sg = ctx.segs[id];
+      if (!sg) return;
+      if (low === null || order[sg.l] < order[low]) low = sg.l;
+    });
+    if (!low) return;
+    ctx.levels[n] = low;
+    ctx.qSeen[n] = low;
+    if (low === 'new') {
+      ids.forEach(id => { const sg = ctx.segs[id]; if (sg && sg.l === 'new' && (minDn === null || sg.dn < minDn)) minDn = sg.dn; });
+      ctx.newArba3[n] = minDn;
+    } else {
+      delete ctx.newArba3[n];
+    }
+  });
+}
+// قوائم المراجعة ليوم معيّن من حالة المقاطع
+function fpRevLists(ctx, day) {
+  const A = fpAtoms();
+  const byL = { new: [], strong: [], weak: [], rasikh: [] };
+  Object.keys(ctx.segs).forEach(k => { const sg = ctx.segs[k]; if (byL[sg.l]) byL[sg.l].push(Number(k)); });
+  Object.keys(byL).forEach(k => byL[k].sort((x, y) => x - y));
+  const newReviewToday = [];
+  let run = null;
+  byL.new.forEach(id => {
+    const at = A.list[id], dn = ctx.segs[id].dn;
+    if (run && run.n === at.n && run.to + 1 === at.st && run.dn === dn) run.to = at.en;
+    else { run = { n: at.n, from: at.st, to: at.en, dn }; newReviewToday.push(run); }
+  });
+  newReviewToday.forEach(it => { it.dayOfNew = Math.min(7, (day - it.dn) + 1); });
+  const dW = (day - 1) % 7;
+  return {
+    newReviewToday,
+    rasikhItems: fpDayItemsIds(byL.rasikh, 30, [(day - 1) % 30]),
+    strongItems: fpDayItemsIds(byL.strong, 7, [(day - 1) % 7]),
+    weakItems: fpDayItemsIds(byL.weak, 7, [dW, (dW + 2) % 7, (dW + 4) % 7]),
+    rasikhDayNo: ((day - 1) % 30) + 1,
+    allDone: Object.keys(ctx.segs).length >= A.list.length && Object.keys(ctx.segs).every(k => ctx.segs[k].l === 'rasikh')
+  };
+}
+function fpRevGetTodayTasks() {
+  const day = state.fullPlanDay || 1;
+  const ctx = fpRevCtxFromState();
+  fpRevSync(ctx, day);
+  const L = fpRevLists(ctx, day);
+  let newTask = null;
+  const u = state.fullPlanCurrentUnit != null ? fpRevUnits().units[state.fullPlanCurrentUnit] : null;
+  if (u) {
+    const totalDays = fpRevUnitDays(u);
+    const dayOfN = Math.min(totalDays, (day - (state.fullPlanCurrentStartDay || day)) + 1);
+    newTask = { n: u.quarters[0], dayOfN, totalDays, unit: u };
+  }
+  return {
+    newTask, rasikhToday: fpItemNums(L.rasikhItems), strongToday: fpItemNums(L.strongItems), weakToday: fpItemNums(L.weakItems),
+    newAll: [], newReviewToday: L.newReviewToday,
+    rasikhItems: L.rasikhItems, strongItems: L.strongItems, weakItems: L.weakItems, rasikhDayNo: L.rasikhDayNo
+  };
+}
+// محاكاة الخطة العكسية كاملة يوماً بيوم دون المساس بالبيانات المحفوظة
+function fullPlanSimulateReverse() {
+  const startDay = state.fullPlanDay || 1;
+  let day = startDay;
+  const ctx = fpRevCtxCopy();
+  fpRevSync(ctx, day);
+  const units = fpRevUnits().units;
+  let currentUnit = state.fullPlanCurrentUnit != null ? units[state.fullPlanCurrentUnit] : null;
+  let currentStartDay = state.fullPlanCurrentStartDay;
+  const ensureCurrent = () => {
+    if (currentUnit && !fpRevUnitDoneCtx(currentUnit, ctx)) return;
+    currentUnit = fpRevNextUnitCtx(ctx);
+    currentStartDay = currentUnit ? day : null;
+  };
+  ensureCurrent();
+  const rows = [];
+  let iterations = 0, completed = false;
+  while (iterations < 3650) {
+    iterations++;
+    ensureCurrent();
+    const L = fpRevLists(ctx, day);
+    let newTask = null;
+    if (currentUnit) {
+      const td = fpRevUnitDays(currentUnit);
+      newTask = { n: currentUnit.quarters[0], dayOfN: Math.min(td, (day - (currentStartDay || day)) + 1), totalDays: td, unit: currentUnit };
+    }
+    rows.push({
+      day, offset: day - startDay, newTask,
+      rasikhNums: fpItemNums(L.rasikhItems), strongNums: fpItemNums(L.strongItems), weakNums: fpItemNums(L.weakItems),
+      newReviewNums: L.newReviewToday,
+      rasikhItems: L.rasikhItems, strongItems: L.strongItems, weakItems: L.weakItems, rasikhDayNo: L.rasikhDayNo,
+      memorizedCount: ctx.memorized.length
+    });
+    if (currentUnit && (day - (currentStartDay || day) + 1) >= fpRevUnitDays(currentUnit)) {
+      fpRevCompleteUnitCtx(ctx, currentUnit, day);
+      currentUnit = null;
+    }
+    fpRevEndOfDay(ctx, day);
+    day++;
+    ensureCurrent();
+    if (!currentUnit && fpRevLists(ctx, day).allDone) { completed = true; break; }
+  }
+  return { rows, completed, startDay, totalDays: iterations };
 }
 
 function setFullPlanDirection(dir) {
@@ -6534,12 +6680,12 @@ function fullPlanNextUnmemorized() {
 // يتأكد من وجود ربع "بصدد الحفظ الأولي" ضمن الخطة، ويختار التالي إن لم يوجد
 function fullPlanEnsureCurrentQuarter() {
   if (state.fullPlanDirection === 'reverse') {
-    if (!state.fullPlanRevDone) state.fullPlanRevDone = [];
-    const doneSet = new Set(state.fullPlanRevDone);
+    const ctx = fpRevCtxFromState();
+    fpRevSync(ctx, state.fullPlanDay || 1);
     const { units } = fpRevUnits();
     const cu = state.fullPlanCurrentUnit != null ? units[state.fullPlanCurrentUnit] : null;
-    if (cu && !fpRevIsUnitDone(cu, doneSet, new Set(state.memorized))) return;
-    const nu = fpRevNextUnit(doneSet, state.memorized);
+    if (cu && !fpRevUnitDoneCtx(cu, ctx)) return;
+    const nu = fpRevNextUnitCtx(ctx);
     state.fullPlanCurrentUnit = nu ? nu.id : null;
     state.fullPlanCurrentStartDay = nu ? (state.fullPlanDay || 1) : null;
     return;
@@ -6572,6 +6718,178 @@ function fullPlanWeakSync(memorized, levels, newArba3, weakSince, day) {
   });
 }
 
+
+// ============================================================
+// توزيع المراجعة على الأيام مع احترام بدايات السور
+// - يبقى ترتيب المراجعة من الفاتحة إلى الناس وأحجام الأيام (بعدد الأرباع) كما هي
+// - إذا كان آخر ربع في حصة اليوم يشمل نهاية سورة وبداية التي بعدها: يُقسَم الربع عند بداية السورة،
+//   فيراجع هذا اليوم حتى آخر السورة، ويبدأ اليوم التالي من أول السورة التالية.
+//   كل جزء يُحسب ربعاً كاملاً من حصة يومه، فلا تتغير الأحجام إلا بهذا القدر.
+// ============================================================
+let _fpGeo = null;
+function fpGeo() {
+  if (_fpGeo) return _fpGeo;
+  const cum = [0];
+  for (let i = 1; i <= 114; i++) cum[i] = cum[i - 1] + SURAH_AYAHS[i];
+  const total = cum[114];
+  const absOf = (sIdx, a) => cum[sIdx - 1] + a;
+  const q = {};
+  for (let i = 0; i < TASMEE_ARBA3.length; i++) {
+    const cur = TASMEE_ARBA3[i];
+    const st = absOf(cur.s, cur.a);
+    const en = (i + 1 < TASMEE_ARBA3.length ? absOf(TASMEE_ARBA3[i + 1].s, TASMEE_ARBA3[i + 1].a) : total + 1) - 1;
+    q[cur.n] = { st, en };
+  }
+  const surahOfAbs = (x) => { let sIdx = 1; while (sIdx < 114 && cum[sIdx] < x) sIdx++; return sIdx; };
+  _fpGeo = { cum, total, absOf, q, surahOfAbs };
+  return _fpGeo;
+}
+// «الذرّات»: أصغر مقاطع تقع كل منها داخل سورة واحدة وربع واحد (تُقطع عند بدايات الأرباع وبدايات السور)
+let _fpAtoms = null;
+function fpAtoms() {
+  if (_fpAtoms) return _fpAtoms;
+  const g = fpGeo();
+  const cutSet = new Set();
+  TASMEE_ARBA3.forEach(q => cutSet.add(g.absOf(q.s, q.a)));
+  for (let sIdx = 1; sIdx <= 114; sIdx++) cutSet.add(g.absOf(sIdx, 1));
+  const cuts = Array.from(cutSet).sort((x, y) => x - y);
+  const list = [], byQ = {};
+  let qi = 0;
+  for (let i = 0; i < cuts.length; i++) {
+    const st = cuts[i];
+    const en = (i + 1 < cuts.length ? cuts[i + 1] : g.total + 1) - 1;
+    while (qi + 1 < TASMEE_ARBA3.length && g.q[TASMEE_ARBA3[qi + 1].n].st <= st) qi++;
+    const n = TASMEE_ARBA3[qi].n;
+    const sIdx = g.surahOfAbs(st);
+    const at = { id: list.length, n, s: sIdx, a1: st - g.cum[sIdx - 1], a2: en - g.cum[sIdx - 1], st, en,
+      w: (en - st + 1) / (g.q[n].en - g.q[n].st + 1) };
+    list.push(at);
+    (byQ[n] = byQ[n] || []).push(at.id);
+  }
+  _fpAtoms = { list, byQ };
+  return _fpAtoms;
+}
+// نقطة التقسيم داخل كتلة ربع (مصفوفة أرقام ذرّات): الفهرس الذي يبدأ عنده الجزء الثاني، أو -1
+function fpAtomSplit(ids) {
+  if (ids.length < 2) return -1;
+  const list = fpAtoms().list;
+  let total = 0;
+  ids.forEach(id => { total += list[id].w; });
+  let best = -1, bestDiff = Infinity, acc = 0;
+  for (let i = 1; i < ids.length; i++) {
+    acc += list[ids[i - 1]].w;
+    const diff = Math.abs(acc - (total - acc));   // أقرب نقطة إلى منتصف الربع
+    if (diff < bestDiff) { bestDiff = diff; best = i; }
+  }
+  return best;
+}
+// يقسّم قائمة ذرّات (مرتّبة) إلى مجموعات أيام، كل مجموعة بعدد chunk من الأرباع المختلفة
+function fpBuildGroupsIds(ids, chunk) {
+  const list = fpAtoms().list;
+  const blocks = [];
+  ids.forEach(id => {
+    const last = blocks[blocks.length - 1];
+    if (last && list[last[0]].n === list[id].n) last.push(id);
+    else blocks.push([id]);
+  });
+  const groups = [];
+  let cur = [], count = 0;
+  for (let bi = 0; bi < blocks.length; bi++) {
+    cur.push(blocks[bi]);
+    count++;
+    if (count >= chunk) {
+      const hasNext = bi < blocks.length - 1;
+      const sp = hasNext ? fpAtomSplit(blocks[bi]) : -1;
+      if (sp > 0) {
+        cur[cur.length - 1] = blocks[bi].slice(0, sp);
+        groups.push(cur);
+        cur = [blocks[bi].slice(sp)]; count = 1;     // الجزء الثاني يُحسب ربعاً كاملاً من حصة اليوم التالي
+        if (chunk <= 1) { groups.push(cur); cur = []; count = 0; }
+      } else {
+        groups.push(cur); cur = []; count = 0;
+      }
+    }
+  }
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+const _fpPlanCache = {};
+function fpChunkPlanIds(ids, cycleLen) {
+  const key = cycleLen + ':' + ids.join(',');
+  if (_fpPlanCache[key]) return _fpPlanCache[key];
+  let groups = [];
+  if (ids.length) {
+    const list = fpAtoms().list;
+    let nBlocks = 0, prev = -1;
+    ids.forEach(id => { if (list[id].n !== prev) { nBlocks++; prev = list[id].n; } });
+    for (let c = Math.ceil(nBlocks / cycleLen); c <= nBlocks; c++) {
+      groups = fpBuildGroupsIds(ids, c);
+      if (groups.length <= cycleLen) break;   // يكفي أن تتسع المجموعات لأيام الدورة
+    }
+  }
+  const keys = Object.keys(_fpPlanCache);
+  if (keys.length > 60) delete _fpPlanCache[keys[0]];
+  _fpPlanCache[key] = groups;
+  return groups;
+}
+// تحويل مصفوفة ذرّات إلى عناصر عرض (تُدمج الذرّات المتجاورة من الربع نفسه)
+function fpIdsToItems(idArr) {
+  const list = fpAtoms().list;
+  const items = [];
+  let run = null;
+  idArr.forEach(id => {
+    const at = list[id];
+    if (run && run.n === at.n && run.to + 1 === at.st) run.to = at.en;
+    else { run = { n: at.n, from: at.st, to: at.en }; items.push(run); }
+  });
+  return items;
+}
+// عناصر اليوم من مجموعات محددة
+function fpDayItemsIds(ids, cycleLen, groupIdxs) {
+  const groups = fpChunkPlanIds(ids, cycleLen);
+  const out = [];
+  groupIdxs.forEach(gi => { if (groups[gi]) groups[gi].forEach(block => fpIdsToItems(block).forEach(it => out.push(it))); });
+  out.sort((x, y) => x.from - y.from);
+  return out;
+}
+// نفس الشيء لقائمة أرباع (أرقام) في الاتجاه العادي: كل أجزاء الربع تدخل المراجعة
+function fpDayItems(list, cycleLen, groupIdxs) {
+  const byQ = fpAtoms().byQ;
+  const ids = [];
+  list.forEach(n => (byQ[n] || []).forEach(id => ids.push(id)));
+  return fpDayItemsIds(ids, cycleLen, groupIdxs);
+}
+function fpItemNums(items) {
+  const seen = new Set(), out = [];
+  items.forEach(it => { if (!seen.has(it.n)) { seen.add(it.n); out.push(it.n); } });
+  return out;
+}
+// وصف مدى الآيات: «سورة البقرة آية 283 إلى 286»
+function fpRangeText(from, to) {
+  const g = fpGeo();
+  const s0 = g.surahOfAbs(from), s1 = g.surahOfAbs(to);
+  const parts = [];
+  for (let sIdx = s0; sIdx <= s1; sIdx++) {
+    const a1 = sIdx === s0 ? from - g.cum[sIdx - 1] : 1;
+    const a2 = sIdx === s1 ? to - g.cum[sIdx - 1] : SURAH_AYAHS[sIdx];
+    parts.push((a1 === 1 && a2 === SURAH_AYAHS[sIdx])
+      ? 'سورة ' + SURAH_NAMES[sIdx] + ' كاملة'
+      : 'سورة ' + SURAH_NAMES[sIdx] + ' آية ' + a1 + ' إلى ' + a2);
+  }
+  return parts.join(' + ');
+}
+// نص عنصر المراجعة: الاسم (بداية المقطع) والتفصيل
+function fpItemText(it) {
+  const g = fpGeo();
+  const a = ALL_ARBA3.find(x => x.n === it.n);
+  const r = g.q[it.n];
+  const from = it.from !== undefined ? it.from : r.st;
+  const to = it.to !== undefined ? it.to : r.en;
+  if (from === r.st && to === r.en) return { name: a ? a.name : '', meta: a && a.surah ? a.surah : '' };
+  const name = from === r.st ? (a ? a.name : '') : 'من أول سورة ' + SURAH_NAMES[g.surahOfAbs(from)];
+  return { name, meta: 'جزء من الربع — ' + fpRangeText(from, to) };
+}
+
 // يوزّع قائمة أرقام (مرتّبة تصاعدياً) على أيام الدورة في مجموعات متتالية بدلاً من التوزيع
 // حسب باقي قسمة رقم الربع نفسه — بحيث يراجَع الربع 1 و2 و3 في يوم واحد، ثم 4 و5 و6 في اليوم التالي وهكذا،
 // بدل أن يتوزّعوا بشكل متقطّع (كالربع 1 مع 31 في يوم، ثم 2 مع 32 في يوم آخر).
@@ -6589,6 +6907,7 @@ function fullPlanChunkGroups(sortedList, cycleLen) {
 // يبني مهام اليوم: الحفظ الجديد + مراجعات راسخ/متين/ضعيف حسب دورانها الخاص
 function fullPlanGetTodayTasks() {
   fullPlanEnsureCurrentQuarter();
+  if (state.fullPlanDirection === 'reverse') return fpRevGetTodayTasks();
   const day = state.fullPlanDay || 1;
   const newMap = state.newArba3 || {};
   const memorizedNoNew = state.memorized.filter(n => !newMap[n]);
@@ -6599,28 +6918,19 @@ function fullPlanGetTodayTasks() {
   const newAll    = state.memorized.filter(n => !!newMap[n]);
 
   // راسخ: مرة كل 30 يوماً — موزّع بالترتيب في مجموعات متتالية (1،2،3 ثم 4،5،6 ...) بدل التوزيع حسب باقي قسمة رقم الربع
-  const rasikhGroups = fullPlanChunkGroups(rasikhAll, 30);
-  const rasikhToday = rasikhAll.filter(n => rasikhGroups.get(n) === ((day - 1) % 30));
+  const rasikhItems = fpDayItems(rasikhAll, 30, [(day - 1) % 30]);
+  const rasikhToday = fpItemNums(rasikhItems);
+  const rasikhDayNo = ((day - 1) % 30) + 1;
   // متين: مرة كل 7 أيام — نفس فكرة التوزيع بالمجموعات المتتالية
-  const strongGroups = fullPlanChunkGroups(strongAll, 7);
-  const strongToday = strongAll.filter(n => strongGroups.get(n) === ((day - 1) % 7));
+  const strongItems = fpDayItems(strongAll, 7, [(day - 1) % 7]);
+  const strongToday = fpItemNums(strongItems);
   // ضعيف: 3 مرات كل 7 أيام — مجموعة الربع الأساسية تتكرر 3 مرات أسبوعياً (كل يومين تقريباً)
-  const weakGroups = fullPlanChunkGroups(weakAll, 7);
   const dW = (day - 1) % 7;
-  const weakToday = weakAll.filter(n => {
-    const g = weakGroups.get(n);
-    return g === dW || g === (dW + 2) % 7 || g === (dW + 4) % 7;
-  });
+  const weakItems = fpDayItems(weakAll, 7, [dW, (dW + 2) % 7, (dW + 4) % 7]);
+  const weakToday = fpItemNums(weakItems);
 
   let newTask = null;
-  if (state.fullPlanDirection === 'reverse') {
-    const u = state.fullPlanCurrentUnit != null ? fpRevUnits().units[state.fullPlanCurrentUnit] : null;
-    if (u) {
-      const totalDays = fpRevUnitDays(u);
-      const dayOfN = Math.min(totalDays, (day - (state.fullPlanCurrentStartDay || day)) + 1);
-      newTask = { n: u.quarters[0], dayOfN, totalDays, unit: u };
-    }
-  } else if (state.fullPlanCurrentQuarter) {
+  if (state.fullPlanCurrentQuarter) {
     const n = state.fullPlanCurrentQuarter;
     const totalDays = state.fullPlanNewDays || 3;
     const dayOfN = Math.min(totalDays, (day - (state.fullPlanCurrentStartDay || day)) + 1);
@@ -6633,13 +6943,14 @@ function fullPlanGetTodayTasks() {
     dayOfNew: Math.min(7, (day - (newMap[n] || day)) + 1)
   }));
 
-  return { newTask, rasikhToday, strongToday, weakToday, newAll, newReviewToday };
+  return { newTask, rasikhToday, strongToday, weakToday, newAll, newReviewToday, rasikhItems, strongItems, weakItems, rasikhDayNo };
 }
 
 // يحاكي الخطة الكاملة يوماً بيوم بدءاً من الحالة الحالية دون المساس ببيانات المستخدم المحفوظة،
 // ويطبّق نفس منطق الانتقالات الفعلي (جديد 7 أيام ← متين ← بعد شهر راسخ) حتى يتم حفظ كل الأرباع الـ240
 // وتثبيت آخر ربع منها. تُستخدم لعرض/تصدير "الخطة الكاملة" الفعلية لا مجرد خطة اليوم.
 function fullPlanSimulateComplete() {
+  if (state.fullPlanDirection === 'reverse') return fullPlanSimulateReverse();
   const totalDaysPerNew = state.fullPlanNewDays || 3;
   const startDay = state.fullPlanDay || 1;
   let day = startDay;
@@ -6651,10 +6962,6 @@ function fullPlanSimulateComplete() {
   let autoStrong = Object.assign({}, state.fullPlanAutoStrong || {});
   let currentQuarter = state.fullPlanCurrentQuarter;
   let currentStartDay = state.fullPlanCurrentStartDay;
-  const isRev = state.fullPlanDirection === 'reverse';
-  const revDone = new Set(state.fullPlanRevDone || []);
-  let currentUnit = null;
-  if (isRev && state.fullPlanCurrentUnit != null) currentUnit = fpRevUnits().units[state.fullPlanCurrentUnit] || null;
   fullPlanBackfillAutoStrong(memorized, levels, newArba3, autoStrong, startDay);
   let weakSince = Object.assign({}, state.fullPlanWeakSince || {});
   fullPlanWeakSync(memorized, levels, newArba3, weakSince, startDay);
@@ -6665,12 +6972,6 @@ function fullPlanSimulateComplete() {
     return null;
   }
   function ensureCurrent() {
-    if (isRev) {
-      if (currentUnit && !fpRevIsUnitDone(currentUnit, revDone, new Set(memorized))) return;
-      currentUnit = fpRevNextUnit(revDone, memorized);
-      currentStartDay = currentUnit ? day : null;
-      return;
-    }
     if (currentQuarter && !memorized.includes(currentQuarter)) return;
     const next = nextUnmemorized();
     currentQuarter = next;
@@ -6692,24 +6993,17 @@ function fullPlanSimulateComplete() {
     const strongAll = memorizedNoNew.filter(n => (levels[n] || 'strong') === 'strong').sort((a,b)=>a-b);
     const weakAll   = memorizedNoNew.filter(n => (levels[n] || 'strong') === 'weak').sort((a,b)=>a-b);
 
-    const rasikhGroups = fullPlanChunkGroups(rasikhAll, 30);
-    const rasikhToday = rasikhAll.filter(n => rasikhGroups.get(n) === ((day - 1) % 30));
-    const strongGroups = fullPlanChunkGroups(strongAll, 7);
-    const strongToday = strongAll.filter(n => strongGroups.get(n) === ((day - 1) % 7));
-    const weakGroups = fullPlanChunkGroups(weakAll, 7);
+    const rasikhItems = fpDayItems(rasikhAll, 30, [(day - 1) % 30]);
+    const rasikhToday = fpItemNums(rasikhItems);
+    const rasikhDayNo = ((day - 1) % 30) + 1;
+    const strongItems = fpDayItems(strongAll, 7, [(day - 1) % 7]);
+    const strongToday = fpItemNums(strongItems);
     const dW = (day - 1) % 7;
-    const weakToday = weakAll.filter(n => {
-      const g = weakGroups.get(n);
-      return g === dW || g === (dW + 2) % 7 || g === (dW + 4) % 7;
-    });
+    const weakItems = fpDayItems(weakAll, 7, [dW, (dW + 2) % 7, (dW + 4) % 7]);
+    const weakToday = fpItemNums(weakItems);
 
     let newTask = null;
-    if (isRev) {
-      if (currentUnit) {
-        const td = fpRevUnitDays(currentUnit);
-        newTask = { n: currentUnit.quarters[0], dayOfN: Math.min(td, (day - (currentStartDay || day)) + 1), totalDays: td, unit: currentUnit };
-      }
-    } else if (currentQuarter) {
+    if (currentQuarter) {
       const dayOfN = Math.min(totalDaysPerNew, (day - (currentStartDay || day)) + 1);
       newTask = { n: currentQuarter, dayOfN, totalDays: totalDaysPerNew };
     }
@@ -6726,22 +7020,13 @@ function fullPlanSimulateComplete() {
       rasikhNums: rasikhToday,
       strongNums: strongToday,
       weakNums: weakToday,
+      rasikhItems, strongItems, weakItems, rasikhDayNo,
       newReviewNums: newReviewToday,
       memorizedCount: memorized.length
     });
 
     // تطبيق انتقالات نهاية اليوم — مطابقة تماماً لمنطق fullPlanMarkDone الفعلي
-    if (isRev && currentUnit) {
-      const sDay = currentStartDay || day;
-      if ((day - sDay + 1) >= fpRevUnitDays(currentUnit)) {
-        fpRevComplete(currentUnit, revDone, memorized).forEach(n => {
-          if (!memorized.includes(n)) memorized.push(n);
-          levels[n] = 'new';
-          newArba3[n] = day;
-        });
-        currentUnit = null;
-      }
-    } else if (currentQuarter) {
+    if (currentQuarter) {
       const n = currentQuarter;
       const sDay = currentStartDay || day;
       if ((day - sDay + 1) >= totalDaysPerNew) {
@@ -6786,7 +7071,7 @@ function fullPlanSimulateComplete() {
       const lvl = levels[n] || 'strong';
       return lvl === 'rasikh';
     });
-    if (allSettled && !stillNew && !currentQuarter && !currentUnit) {
+    if (allSettled && !stillNew && !currentQuarter) {
       completed = true;
       break;
     }
@@ -6804,7 +7089,7 @@ function renderFullPlan() {
     return;
   }
 
-  const { newTask, rasikhToday, strongToday, weakToday, newReviewToday } = fullPlanGetTodayTasks();
+  const { newTask, rasikhToday, strongToday, weakToday, newReviewToday, rasikhItems, strongItems, weakItems, rasikhDayNo } = fullPlanGetTodayTasks();
   let html = `<div class="sched-header" style="margin-bottom:14px;">
     <div class="sched-title" style="font-size:16px;">خطة اليوم</div>
     <button class="pdf-btn" id="exportFullPlanPdfBtn" onclick="exportFullPlanPDF()">⬇️ تحميل الخطة الكاملة</button>
@@ -6836,13 +7121,14 @@ function renderFullPlan() {
     html += `<div class="quran-guide-card" style="border-color:var(--gold);"><div class="quran-guide-row"><span>🏆 أتممت حفظ كل الأرباع! لم يتبقَّ شيء جديد لحفظه.</span></div></div>`;
   }
 
-  const section = (title, nums, color) => {
-    if (!nums.length) return '';
-    let h = `<h3 style="color:${color};margin-top:18px;">${title} (${nums.length})</h3><div class="juz-list">`;
-    nums.forEach(n => {
-      const a = ALL_ARBA3.find(x => x.n === n);
+  const section = (title, items, color, counterText) => {
+    if (!items.length) return '';
+    let h = `<h3 style="color:${color};margin-top:18px;">${title} (${items.length})${counterText ? ` <span style="font-size:13px;font-weight:600;color:var(--text-muted);">— ${counterText}</span>` : ''}</h3><div class="juz-list">`;
+    items.forEach(it => {
+      const a = ALL_ARBA3.find(x => x.n === it.n);
       if (!a) return;
-      h += `<div class="rub-row"><div class="rub-info"><div class="rub-label">ج${a.j} ح${a.h} ر${a.r}</div><div class="rub-name">${a.name}</div><div class="rub-surah">${a.surah}</div></div></div>`;
+      const t = fpItemText(it);
+      h += `<div class="rub-row"><div class="rub-info"><div class="rub-label">ج${a.j} ح${a.h} ر${a.r}</div><div class="rub-name">${t.name}</div><div class="rub-surah">${t.meta}</div></div></div>`;
     });
     h += `</div>`;
     return h;
@@ -6851,19 +7137,20 @@ function renderFullPlan() {
   const newReviewSection = (title, items, color) => {
     if (!items.length) return '';
     let h = `<h3 style="color:${color};margin-top:18px;">${title} (${items.length})</h3><div class="juz-list">`;
-    items.forEach(({ n, dayOfNew }) => {
-      const a = ALL_ARBA3.find(x => x.n === n);
+    items.forEach((it) => {
+      const a = ALL_ARBA3.find(x => x.n === it.n);
       if (!a) return;
-      h += `<div class="rub-row"><div class="rub-info"><div class="rub-label">ج${a.j} ح${a.h} ر${a.r} — يوم ${dayOfNew} من 7</div><div class="rub-name">${a.name}</div><div class="rub-surah">${a.surah}</div></div></div>`;
+      const t = fpItemText(it);
+      h += `<div class="rub-row"><div class="rub-info"><div class="rub-label">ج${a.j} ح${a.h} ر${a.r} — يوم ${it.dayOfNew} من 7</div><div class="rub-name">${t.name}</div><div class="rub-surah">${t.meta}</div></div></div>`;
     });
     h += `</div>`;
     return h;
   };
 
   html += newReviewSection('🌱 مراجعة الجديد اليوم (نحو المتين)', newReviewToday, '#3b82f6');
-  html += section('🥇 مراجعة راسخ اليوم', rasikhToday, 'var(--gold)');
-  html += section('🟢 مراجعة متين اليوم', strongToday, 'var(--green)');
-  html += section('🔴 مراجعة ضعيف اليوم', weakToday, '#f85149');
+  html += section('🥇 مراجعة راسخ اليوم', rasikhItems, 'var(--gold)', 'يوم ' + rasikhDayNo + ' من 30');
+  html += section('🟢 مراجعة متين اليوم', strongItems, 'var(--green)');
+  html += section('🔴 مراجعة ضعيف اليوم', weakItems, '#f85149');
 
   if (!rasikhToday.length && !strongToday.length && !weakToday.length && !newReviewToday.length && !newTask) {
     html += `<div class="quran-guide-card"><div class="quran-guide-row"><span>لا توجد مراجعات مجدولة اليوم 🎉</span></div></div>`;
@@ -6873,34 +7160,36 @@ function renderFullPlan() {
   container.innerHTML = html;
 }
 
+// إنهاء اليوم في الاتجاه العكسي (المراجعة على مستوى المقاطع)
+function fullPlanMarkDoneReverse(day) {
+  const ctx = fpRevCtxFromState();
+  fpRevSync(ctx, day);
+  const u = state.fullPlanCurrentUnit != null ? fpRevUnits().units[state.fullPlanCurrentUnit] : null;
+  if (u && (day - (state.fullPlanCurrentStartDay || day) + 1) >= fpRevUnitDays(u)) {
+    const completed = fpRevCompleteUnitCtx(ctx, u, day);
+    state.fullPlanCurrentUnit = null;
+    showToast(completed.length
+      ? ('🌱 اكتمل حفظ ' + completed.length + ' ربع، وبدأت مراجعة ما حفظته (جديد 7 أيام)')
+      : '🌱 أُنجز ورد الحفظ، وبدأت مراجعته (جديد 7 أيام)');
+  }
+  fpRevEndOfDay(ctx, day);
+  fpRevMirror(ctx);
+  state.fullPlanDay = day + 1;
+  fullPlanEnsureCurrentQuarter();
+  saveState();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => renderFullPlan(), 400);
+}
+
 function fullPlanMarkDone() {
   state.fullPlanLastDoneDate = todayStr();
   const day = state.fullPlanDay || 1;
+  if (state.fullPlanDirection === 'reverse') { fullPlanMarkDoneReverse(day); return; }
   if (!state.fullPlanAutoStrong) state.fullPlanAutoStrong = {};
   fullPlanBackfillAutoStrong(state.memorized, state.levels, state.newArba3 || {}, state.fullPlanAutoStrong, day);
   if (!state.fullPlanWeakSince) state.fullPlanWeakSince = {};
   fullPlanWeakSync(state.memorized, state.levels, state.newArba3 || {}, state.fullPlanWeakSince, day);
 
-  // الاتجاه العكسي: اكتمال وحدة الحفظ الحالية
-  if (state.fullPlanDirection === 'reverse' && state.fullPlanCurrentUnit != null) {
-    const u = fpRevUnits().units[state.fullPlanCurrentUnit];
-    const startDay = state.fullPlanCurrentStartDay || day;
-    if (u && (day - startDay + 1) >= fpRevUnitDays(u)) {
-      if (!state.fullPlanRevDone) state.fullPlanRevDone = [];
-      const doneSet = new Set(state.fullPlanRevDone);
-      const completed = fpRevComplete(u, doneSet, state.memorized);
-      state.fullPlanRevDone = Array.from(doneSet);
-      if (!state.levels) state.levels = {};
-      if (!state.newArba3) state.newArba3 = {};
-      completed.forEach(n => {
-        if (!state.memorized.includes(n)) state.memorized.push(n);
-        state.levels[n] = 'new';
-        state.newArba3[n] = day;
-      });
-      state.fullPlanCurrentUnit = null;
-      showToast(completed.length ? ('🌱 اكتمل حفظ ' + completed.length + ' ربع وأُضيف لدورة الحفظ الجديد (7 أيام)') : '✅ أُنجز ورد الحفظ، وسيكتمل الربع بإتمام بقية أجزائه');
-    }
-  }
   // هل اكتمل عدد أيام حفظ الربع الجديد؟ إن اكتمل انقله لـ"جديد" (7 أيام متتالية) في نظام الأرباع المشترك
   if (state.fullPlanDirection !== 'reverse' && state.fullPlanCurrentQuarter) {
     const n = state.fullPlanCurrentQuarter;
@@ -8644,14 +8933,16 @@ function exportFullPlanPDF() {
   const finishStr = fmtDate(new Date(today.getTime() + lastOffset * 86400000));
   const monthsApprox = (lastOffset / 30).toFixed(1);
 
-  const listCell = (nums) => nums.length ? nums.map(n => {
-    const a = ALL_ARBA3.find(x => x.n === n);
-    return `ربع ${n}${a ? ' — ' + a.name : ''}${a && a.surah ? ' <span class="sched-rub-meta">(' + a.surah + ')</span>' : ''}`;
-  }).join('<br>') : `<span class="sched-empty">—</span>`;
+  const listCell = (items, counterText) => items.length
+    ? (counterText ? `<div class="sched-rub-meta" style="font-weight:700;margin-bottom:3px;">${counterText}</div>` : '') + items.map(it => {
+      const t = fpItemText(it);
+      return `ربع ${it.n}${t.name ? ' — ' + t.name : ''}${t.meta ? ' <span class="sched-rub-meta">(' + t.meta + ')</span>' : ''}`;
+    }).join('<br>')
+    : `<span class="sched-empty">—</span>`;
 
-  const newReviewCell = (items) => items.length ? items.map(({ n, dayOfNew }) => {
-    const a = ALL_ARBA3.find(x => x.n === n);
-    return `ربع ${n}${a ? ' — ' + a.name : ''}${a && a.surah ? ' <span class="sched-rub-meta">(' + a.surah + ')</span>' : ''} <span class="sched-rub-meta">(يوم ${dayOfNew}/7)</span>`;
+  const newReviewCell = (items) => items.length ? items.map((it) => {
+    const t = fpItemText(it);
+    return `ربع ${it.n}${t.name ? ' — ' + t.name : ''}${t.meta ? ' <span class="sched-rub-meta">(' + t.meta + ')</span>' : ''} <span class="sched-rub-meta">(يوم ${it.dayOfNew}/7)</span>`;
   }).join('<br>') : `<span class="sched-empty">—</span>`;
 
   const rowsHTML = sim.rows.map(r => {
@@ -8664,12 +8955,12 @@ function exportFullPlanPDF() {
       : `<span class="sched-empty">—</span>`;
     return `<tr>
       <td class="sched-day-num">${r.offset + 1}</td>
-      <td style="font-size:11px;white-space:nowrap;">${fmtDate(rowDate)}</td>
+      <td style="font-size:11px;white-space:nowrap;">${fmtDate(rowDate)}<div class="sched-rub-meta" style="white-space:normal;margin-top:4px;font-weight:700;">🔎 مراجعة: ${r.newReviewNums.length + r.rasikhItems.length + r.strongItems.length + r.weakItems.length} ربع</div></td>
       <td>${newCell}</td>
       <td>${newReviewCell(r.newReviewNums)}</td>
-      <td>${listCell(r.rasikhNums)}</td>
-      <td>${listCell(r.strongNums)}</td>
-      <td>${listCell(r.weakNums)}</td>
+      <td>${listCell(r.rasikhItems, 'يوم ' + r.rasikhDayNo + ' من 30')}</td>
+      <td>${listCell(r.strongItems)}</td>
+      <td>${listCell(r.weakItems)}</td>
     </tr>`;
   }).join('');
 
