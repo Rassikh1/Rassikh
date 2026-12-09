@@ -1372,6 +1372,18 @@
   </div>
 
   <div class="settings-section">
+    <h3>📖 المصحف</h3>
+    <div class="setting-desc" style="margin-bottom:14px;line-height:1.9;">
+      تفتح روابط القراءة وتظهر أرقام الصفحات بحسب المصحف المختار.<br>
+      <strong>التهجد:</strong> ربع حزب في كل صفحة تقريباً. وقد يبدأ ربع أسفل الصفحة السابقة، فاقلب صفحة إلى الخلف.
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="mushaf-tajweed-btn" onclick="setMushaf('tajweed')" style="flex:1;min-width:90px;padding:12px 8px;border-radius:12px;border:2px solid var(--border);background:transparent;color:var(--text);font-family:'Tajawal',sans-serif;font-size:14px;cursor:pointer;">مصحف التجويد</button>
+      <button id="mushaf-tahajod-btn" onclick="setMushaf('tahajod')" style="flex:1;min-width:90px;padding:12px 8px;border-radius:12px;border:2px solid var(--border);background:transparent;color:var(--text);font-family:'Tajawal',sans-serif;font-size:14px;cursor:pointer;">مصحف التهجد</button>
+    </div>
+  </div>
+
+  <div class="settings-section">
     <h3>📖 كيفية تقسيم الورد</h3>
     <div class="setting-desc" style="margin-bottom:14px;line-height:1.9;">
       <strong>دورة الأرباع:</strong> يوزع الأرباع المحفوظة على أيام الدورة<br>
@@ -2820,6 +2832,50 @@ function openExternal(url) {
 }
 
 // ============================================================
+// اختيار المصحف: التجويد (الافتراضي) أو التهجد (ربع حزب في الصفحة تقريباً)
+// في التهجد: الرقم المطبوع = رقم الربع + 3، ورقم الرابط = المطبوع + 1
+// ============================================================
+// أرباع يبدأ أولها في غير الصفحة المعتادة: { رقم الربع: الرقم المطبوع }  (أضف هنا ما يظهر من استثناءات)
+const TAHAJOD_START = { 1: 2, 4: 6 };
+// أرباع لا تنتهي في صفحتها المعتادة
+const TAHAJOD_END = { 1: 4, 239: 243, 240: 245 };
+function isTahajod() { return state.mushaf === 'tahajod'; }
+function tahajodStart(n) { return TAHAJOD_START[n] || n + 3; }
+function tahajodEnd(n) { return TAHAJOD_END[n] || n + 3; }
+// رقم صفحة بداية الربع كما يظهر في المصحف المختار
+function mushafPage(a) { return isTahajod() ? tahajodStart(a.n) : a.page; }
+function mushafLink(chapter) {
+  return 'https://app.quranflash.com/book/' + (isTahajod() ? 'Tahajod' : 'Tajweed') + '?ar#/reader/chapter/' + chapter;
+}
+function mushafUrl(a) { return mushafLink(isTahajod() ? tahajodStart(a.n) + 1 : a.page); }
+// صفحات ورد يبدأ بأول سورة وينتهي بآخر سورة (تحزيب الصحابة والختم في 15 يوماً)
+function mushafRange(d, fromSurah, toSurah) {
+  if (!isTahajod()) return { from: d.pageFrom, to: d.pageTo, url: d.url };
+  const list = fpAtoms().list;
+  const first = list.find(x => x.s === fromSurah && x.a1 === 1);
+  const last = list.filter(x => x.s === toSurah).pop();
+  const from = tahajodStart(first.n);
+  return { from, to: tahajodEnd(last.n), url: mushafLink(from + 1) };
+}
+function setMushaf(m) {
+  state.mushaf = m;
+  saveState();
+  updateMushafUI();
+  renderAll();
+  showToast(m === 'tahajod' ? '📖 تم اختيار مصحف التهجد' : '📖 تم اختيار مصحف التجويد');
+}
+function updateMushafUI() {
+  [['mushaf-tajweed-btn', !isTahajod()], ['mushaf-tahajod-btn', isTahajod()]].forEach(([id, on]) => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.style.background = on ? 'var(--gold)' : 'transparent';
+    b.style.color = on ? '#000' : 'var(--text)';
+    b.style.borderColor = on ? 'var(--gold)' : 'var(--border)';
+    b.style.fontWeight = on ? '700' : 'normal';
+  });
+}
+
+// ============================================================
 // DATA
 // ============================================================
 const ALL_ARBA3 = [
@@ -3674,9 +3730,9 @@ function buildCurMemCardHtml() {
             <div class="wird-name"><sup style="font-size:10px;opacity:0.6;margin-left:4px;">${mq.n}</sup>${mq.name}</div>
             <div class="wird-surah" style="display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;">
               <span>${(mqPage && mqPage.surah) ? mqPage.surah : (mq.surah ? mq.surah + (mq.a ? ': ' + mq.a : '') : '')}</span>
-              <span style="font-size:12px;color:var(--text-muted);">· صفحة ${mqPage ? mqPage.page : '—'}</span>
+              <span style="font-size:12px;color:var(--text-muted);">· صفحة ${mqPage ? mushafPage(mqPage) : '—'}</span>
             </div>
-            ${mqPage ? `<div class="wird-page-link"><a class="quran-link" href="https://app.quranflash.com/book/Tajweed?ar#/reader/chapter/${mqPage.page}" onclick="openExternal(this.href);return false;">📖 اقرأ الربع (بالانترنت)</a></div>` : ''}
+            ${mqPage ? `<div class="wird-page-link"><a class="quran-link" href="${mushafUrl(mqPage)}" onclick="openExternal(this.href);return false;">📖 اقرأ الربع (بالانترنت)</a></div>` : ''}
             ${mqProgress}
           </div>
         </div>`;
@@ -4015,8 +4071,8 @@ function renderToday() {
                 <div class="wird-text" style="${isDone ? 'text-decoration:line-through;text-decoration-color:rgba(255,255,255,0.35);' : ''}">
                   <div class="wird-name"><sup style="font-size:10px;opacity:0.6;margin-left:4px;">${a.n}</sup>${a.name}</div>
                   ${a.surah ? `<div class="wird-surah">${a.surah}</div>` : ''}
-                  <div class="wird-page-link"><a class="quran-link" href="https://app.quranflash.com/book/Tajweed?ar#/reader/chapter/${a.page}" onclick="openExternal(this.href);return false;">📖 اقرأ الربع (بالانترنت)</a></div>
-                  <div class="wird-page-info">صفحة ${a.page} ${lvlLabel}</div>
+                  <div class="wird-page-link"><a class="quran-link" href="${mushafUrl(a)}" onclick="openExternal(this.href);return false;">📖 اقرأ الربع (بالانترنت)</a></div>
+                  <div class="wird-page-info">صفحة ${mushafPage(a)} ${lvlLabel}</div>
                   ${newProgress}
                   ${isDone ? '' : `<div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;margin-top:6px;"><button onclick="postponeItem(${a.n})" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;">⏭️ تأجيل لِغد</button><button onclick="toggleTodayLevelPick(${a.n})" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;">🎚️ المستوى</button></div><div id="lvl-pick-${a.n}" style="display:none;gap:5px;flex-wrap:wrap;margin-top:6px;"><button onclick="setLevelFromToday(${a.n},'rasikh')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='rasikh' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">🥇 راسخ</button><button onclick="setLevelFromToday(${a.n},'strong')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='strong' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">✦ متين</button><button onclick="setLevelFromToday(${a.n},'weak')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='weak' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">⚠ ضعيف</button><button onclick="setLevelFromToday(${a.n},'new')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='new' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">✨ جديد</button></div>`}
                 </div>
@@ -4141,6 +4197,8 @@ function openKhatm15Viewer(btn) {
 function renderKhatm15Today(container) {
   const dayIdx = ((state.khatm15Day || 1) - 1);
   const d = KHATM15_DAYS[dayIdx];
+  const starts = [1, 3, 5, 7, 9, 11, 15, 19, 23, 28, 32, 37, 42, 52, 69];   // أول سورة في كل يوم
+  const R = mushafRange(d, starts[dayIdx], dayIdx < 14 ? starts[dayIdx + 1] - 1 : 114);
   const progressPct = Math.round((dayIdx + 1) / 15 * 100);
 
   let html = `
@@ -4161,9 +4219,9 @@ function renderKhatm15Today(container) {
         ${d.surahs}
       </div>
       <div style="background:var(--bg3);border-radius:10px;padding:10px 16px;font-size:13px;color:var(--text-muted);margin-bottom:16px;">
-        📄 الصفحات: من <strong style="color:var(--gold);">${d.pageFrom}</strong> إلى <strong style="color:var(--gold);">${d.pageTo}</strong>
+        📄 الصفحات: من <strong style="color:var(--gold);">${R.from}</strong> إلى <strong style="color:var(--gold);">${R.to}</strong>
       </div>
-      <button onclick="openKhatm15Viewer(this)" data-url="${d.url}" style="display:inline-flex;flex-direction:column;align-items:center;background:linear-gradient(135deg,#1a472a,#2d6a4f);color:#fff;border:none;border-radius:12px;padding:12px 28px;font-size:15px;font-family:'Tajawal',sans-serif;font-weight:700;cursor:pointer;gap:4px;">
+      <button onclick="openKhatm15Viewer(this)" data-url="${R.url}" style="display:inline-flex;flex-direction:column;align-items:center;background:linear-gradient(135deg,#1a472a,#2d6a4f);color:#fff;border:none;border-radius:12px;padding:12px 28px;font-size:15px;font-family:'Tajawal',sans-serif;font-weight:700;cursor:pointer;gap:4px;">
         <span>📖 اقرأ الورد</span>
         <span style="font-size:10px;font-weight:400;opacity:0.8;">(يحتاج توفر انترنت)</span>
       </button>
@@ -4213,6 +4271,7 @@ function openFamiViewer(btn) {
 function renderFamiToday(container) {
   const dayIdx = (state.famiDay || 1) - 1;
   const d = FAMI_DAYS[dayIdx];
+  const R = mushafRange(d, d.fromSurah, d.toSurah);
   const totalDays = 7;
   const progressPct = Math.round((dayIdx + 1) / totalDays * 100);
 
@@ -4234,9 +4293,9 @@ function renderFamiToday(container) {
         من سورة <strong style="color:var(--gold);">${d.from}</strong> إلى آخر سورة <strong style="color:var(--gold);">${d.to}</strong>
       </div>
       <div style="background:var(--bg3);border-radius:10px;padding:10px 16px;font-size:13px;color:var(--text-muted);margin-bottom:16px;">
-        📄 الصفحات: من <strong style="color:var(--gold);">${d.pageFrom}</strong> إلى <strong style="color:var(--gold);">${d.pageTo}</strong>
+        📄 الصفحات: من <strong style="color:var(--gold);">${R.from}</strong> إلى <strong style="color:var(--gold);">${R.to}</strong>
       </div>
-      <button onclick="openFamiViewer(this)" data-url="${d.url}" data-title="قراءة ورد ${d.letter} — من ${d.from} إلى ${d.to}" style="display:inline-flex;flex-direction:column;align-items:center;background:linear-gradient(135deg,#1a472a,#2d6a4f);color:#fff;border:none;border-radius:12px;padding:12px 28px;font-size:15px;font-family:'Tajawal',sans-serif;font-weight:700;margin-bottom:4px;cursor:pointer;gap:4px;">
+      <button onclick="openFamiViewer(this)" data-url="${R.url}" data-title="قراءة ورد ${d.letter} — من ${d.from} إلى ${d.to}" style="display:inline-flex;flex-direction:column;align-items:center;background:linear-gradient(135deg,#1a472a,#2d6a4f);color:#fff;border:none;border-radius:12px;padding:12px 28px;font-size:15px;font-family:'Tajawal',sans-serif;font-weight:700;margin-bottom:4px;cursor:pointer;gap:4px;">
         <span>📖 اقرأ الورد</span>
         <span style="font-size:10px;font-weight:400;opacity:0.8;">(يحتاج توفر انترنت)</span>
       </button>
@@ -4802,10 +4861,10 @@ function renderQuran() {
         html += `<div class="rub-row ${statusClass}" style="flex-wrap:wrap;">
           <div class="rub-check ${isM?'checked':''}" onclick="checkRub(${a.n})">${isM?'✓':''}</div>
           <div class="rub-info">
-            <div class="rub-label">ج${a.j} ح${a.h} ر${a.r} | ص${a.page}</div>
+            <div class="rub-label">ج${a.j} ح${a.h} ر${a.r} | ص${mushafPage(a)}</div>
             <div class="rub-name"><sup style="font-size:10px;opacity:0.6;margin-left:4px;">${a.n}</sup>${a.name}</div>
             ${surahLine}
-            <div class="rub-read-link"><a class="quran-link" href="https://app.quranflash.com/book/Tajweed?ar#/reader/chapter/${a.page}" onclick="openExternal(this.href);return false;">اضغط لقراءة الربع (يحتاج توفر انترنت)</a></div>
+            <div class="rub-read-link"><a class="quran-link" href="${mushafUrl(a)}" onclick="openExternal(this.href);return false;">اضغط لقراءة الربع (يحتاج توفر انترنت)</a></div>
             ${isM ? `<div class="level-btns" style="margin-top:6px;">
               <div class="lvl-btn ${!isNew && lvl==='rasikh'?'rasikh':''}" onclick="setLevel(${a.n},'rasikh')">راسخ</div>
               <div class="lvl-btn ${!isNew && lvl==='strong'?'strong':''}" onclick="setLevel(${a.n},'strong')">متين</div>
@@ -5593,7 +5652,8 @@ function buildTilawaCardOnlyHtml() {
       endName = parts[0].trim(); endAyah = parseInt(parts[parts.length - 1], 10) - 1;
     }
   } else { endName = 'الناس'; endAyah = 6; }
-  const rangeTxt = 'من صفحة ' + first.page + ' : حتى: ' + endName + ' آ. ' + endAyah + ' (ص ' + endPage + ')';
+  if (isTahajod()) endPage = tahajodEnd(nNext === 1 || nNext === 241 ? 240 : nNext - 1);
+  const rangeTxt = 'من صفحة ' + mushafPage(first) + ' : حتى: ' + endName + ' آ. ' + endAyah + ' (ص ' + endPage + ')';
   const sh = Math.floor(p / 2) + 1;
   const lastQ = nNext === 241 ? 240 : (nNext === 1 ? 240 : nNext - 1);
   const lastH = Math.ceil(lastQ / 4);
@@ -5616,7 +5676,7 @@ function buildTilawaCardOnlyHtml() {
         <div style="font-size:11px;font-weight:700;color:#2dd4bf;margin-bottom:4px;">📖 اقرأ نظراً:</div>
         <div class="wird-name"><sup style="font-size:10px;opacity:0.6;margin-left:4px;">${first.n}</sup>${first.name}</div>
         <div class="wird-surah">${first.surah}</div>
-        <div class="wird-page-link"><a class="quran-link" href="https://app.quranflash.com/book/Tajweed?ar#/reader/chapter/${first.page}" onclick="openExternal(this.href);return false;">📖 اقرأ ${halves === 2 ? 'الحزب' : 'الورد'} (بالانترنت)</a></div>
+        <div class="wird-page-link"><a class="quran-link" href="${mushafUrl(first)}" onclick="openExternal(this.href);return false;">📖 اقرأ ${halves === 2 ? 'الحزب' : 'الورد'} (بالانترنت)</a></div>
         <div class="wird-page-info">${rangeTxt}</div>
       </div>
     </div>
@@ -5683,7 +5743,7 @@ function updateTilawaSettingsUI() {
   const n = document.getElementById('tilawa-settings-note');
   if (n) {
     const first = ALL_ARBA3.find(a => a.n === tilawaPos() * 2 + 1);
-    n.textContent = first ? ('يبدأ ورد التلاوة من ' + first.surah + ' (صفحة ' + first.page + ') · نحو ' + getTilawaMin() + ' دقيقة يومياً') : '';
+    n.textContent = first ? ('يبدأ ورد التلاوة من ' + first.surah + ' (صفحة ' + mushafPage(first) + ') · نحو ' + getTilawaMin() + ' دقيقة يومياً') : '';
   }
 }
 
@@ -6133,7 +6193,7 @@ function renderMemQuarterBanner() {
   el.style.display = 'flex';
   el.innerHTML = `
     <div style="font-size:13px;color:#8ecbff;font-weight:700;line-height:1.4;">🎯 أحفظ الآن: الربع ${q.n} — ${q.name}</div>
-    <div style="font-size:12px;color:var(--text-muted);line-height:1.4;">سورة ${q.surah}${pageInfo ? ' — ص ' + pageInfo.page : ''}</div>
+    <div style="font-size:12px;color:var(--text-muted);line-height:1.4;">سورة ${q.surah}${pageInfo ? ' — ص ' + mushafPage(pageInfo) : ''}</div>
     <div style="display:flex;gap:6px;margin-top:4px;">
       <button class="quiz-scope-btn ${isManual ? '' : 'active'}" style="flex:1;padding:4px;font-size:12px;" onclick="setMemTransitionMode('auto')">⏱️ انتقال تلقائي</button>
       <button class="quiz-scope-btn ${isManual ? 'active' : ''}" style="flex:1;padding:4px;font-size:12px;" onclick="setMemTransitionMode('manual')">✋ انتقال يدوي</button>
@@ -6340,7 +6400,7 @@ function tsmBuildQuarterPickerHtml(idPrefix) {
         const badge = isCurrent ? ' ⭐ محدد حالياً' : isMemorized ? ' ✅ محفوظ' : '';
         html += `<div class="rub-row" style="${rowStyle}" onclick="tsmQuarterPickerClick('${idPrefix}',${a.n})">
           <div class="rub-info">
-            <div class="rub-label">ج${a.j} ح${a.h} ر${a.r} — صفحة ${a.page}${badge}</div>
+            <div class="rub-label">ج${a.j} ح${a.h} ر${a.r} — صفحة ${mushafPage(a)}${badge}</div>
             <div class="rub-name">${a.name}</div>
             <div class="rub-surah">${a.surah}</div>
           </div>
@@ -7551,7 +7611,7 @@ function renderQuizList() {
           </div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;">
             <span style="color:var(--text-muted);font-size:13px;">الصفحة</span>
-            <span style="font-weight:700;">${meta ? meta.page : '—'}</span>
+            <span style="font-weight:700;">${meta ? mushafPage(meta) : '—'}</span>
           </div>
         </div>
       </div>`;
@@ -8469,7 +8529,7 @@ function showPage(name) {
   document.getElementById('back-'+name).style.display = 'flex';
   if (name === 'today') renderToday();
   if (name === 'quran') renderQuran();
-  if (name === 'settings') renderSettings();
+  if (name === 'settings') { renderSettings(); updateMushafUI(); }
   if (name === 'schedule') renderSchedule();
   if (name === 'practical') showPractical(1);
   if (name === 'tasmee') { renderTasmeeIntro(); maybeShowTasmeeMuteNotice(); }
@@ -8731,13 +8791,14 @@ function renderSchedule() {
           const first = sorted[0];
           const last = sorted[sorted.length - 1];
           const nextRub = ALL_ARBA3.find(x => x.n === last.n + 1);
-          const endPage = nextRub ? Math.max(first.page, nextRub.page - 1) : 604;
-          const pages = first.page === endPage ? `ص${first.page}` : `ص${first.page}-${endPage}`;
+          const startPage = mushafPage(first);
+          const endPage = isTahajod() ? tahajodEnd(last.n) : (nextRub ? Math.max(first.page, nextRub.page - 1) : 604);
+          const pages = startPage === endPage ? `ص${startPage}` : `ص${startPage}-${endPage}`;
           return `<div class="sched-hizb-block"><span class="sched-rub">الحزب ${h} (كله) <span class="sched-rub-surah">${first.name}</span> <span class="sched-rub-meta">ج${first.j} ${pages} ${badgeFor(levels[0])}</span></span></div>`;
         }
         const label = sorted.length === 1 ? 'ربع واحد' : `${sorted.length} أرباع`;
         const itemsHtml = sorted.map(a => {
-          return `<span class="sched-rub sched-rub-sub"><sup style='font-size:9px;opacity:0.7;'>${a.n}</sup> ${a.name}${a.surah ? ' <span class="sched-rub-surah">' + a.surah + '</span>' : ''} <span class="sched-rub-meta">ج${a.j}ح${a.h}ر${a.r} ص${a.page} ${badgeFor(levelOf(a.n))}</span></span>`;
+          return `<span class="sched-rub sched-rub-sub"><sup style='font-size:9px;opacity:0.7;'>${a.n}</sup> ${a.name}${a.surah ? ' <span class="sched-rub-surah">' + a.surah + '</span>' : ''} <span class="sched-rub-meta">ج${a.j}ح${a.h}ر${a.r} ص${mushafPage(a)} ${badgeFor(levelOf(a.n))}</span></span>`;
         }).join('');
         return `<div class="sched-hizb-block"><span class="sched-rub sched-hizb-header">${label} من الحزب ${h}</span>${itemsHtml}</div>`;
       }).join('');
