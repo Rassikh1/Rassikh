@@ -61,15 +61,6 @@
   .grp-chip { cursor: pointer; padding: 3px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.25); font-weight: 700; white-space: nowrap; user-select: none; }
   .wird-hizb-block.grp-done .wird-hizb-count, .wird-juz-block.grp-done .wird-juz-badge { border-color: var(--green); }
 
-/* ===== الشريط السفلي ===== */
-#bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500; display: flex; direction: rtl;
-  background: var(--bg2); border-top: 1px solid var(--border); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
-#bottom-nav .bn-item { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 6px 2px; border-radius: 14px; cursor: pointer; color: var(--text-muted); font-family: 'Tajawal', sans-serif;
-  font-size: 11px; font-weight: 700; background: transparent; border: none; -webkit-tap-highlight-color: transparent; }
-#bottom-nav .bn-item .bn-ic { font-size: 22px; line-height: 1.1; }
-#bottom-nav .bn-item.active { color: var(--gold); background: rgba(201,162,39,0.14); }
-body { padding-bottom: 78px; }
 </style>
 <style>
   :root {
@@ -911,22 +902,6 @@ body { padding-bottom: 78px; }
   </div>
 
 </div>
-
-<!-- الشريط السفلي -->
-<nav id="bottom-nav" aria-label="التنقل">
-  <button class="bn-item" data-nav="home" onclick="showHome()"><span class="bn-ic">🏠</span><span>الرئيسية</span></button>
-  <button class="bn-item" data-nav="today" onclick="showPage('today')"><span class="bn-ic">📖</span><span>ورد اليوم</span></button>
-  <button class="bn-item" data-nav="quran" onclick="showPage('quran')"><span class="bn-ic">📚</span><span>الأرباع</span></button>
-  <button class="bn-item" data-nav="schedule" onclick="showPage('schedule')"><span class="bn-ic">📅</span><span>الجدول والخطة</span></button>
-  <button class="bn-item" data-nav="settings" onclick="showPage('settings')"><span class="bn-ic">⚙️</span><span>الإعدادات</span></button>
-  <button class="bn-item" data-nav="fullplan" onclick="showPage('fullplan')"><span class="bn-ic">🗺️</span><span>الخطة البديلة</span></button>
-</nav>
-<script>
-function updateBottomNav(name) {
-  document.querySelectorAll('#bottom-nav .bn-item').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-nav') === name); });
-}
-updateBottomNav('home');
-</script>
 
 <!-- نافذة تأكيد الخروج -->
 <div id="exit-modal" style="
@@ -8585,7 +8560,6 @@ function showPage(name) {
   document.querySelectorAll('.back-bar').forEach(b => b.style.display = 'none');
   document.getElementById('page-'+name).classList.add('active');
   document.getElementById('back-'+name).style.display = 'flex';
-  try { updateBottomNav(name); } catch (e) {}
   if (name === 'today') renderToday();
   if (name === 'quran') renderQuran();
   if (name === 'settings') { renderSettings(); updateMushafUI(); }
@@ -8603,7 +8577,6 @@ function showPage(name) {
 
 function showHome() {
   document.getElementById('home-screen').style.display = 'flex';
-  try { updateBottomNav('home'); } catch (e) {}
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.back-bar').forEach(b => b.style.display = 'none');
   window.scrollTo(0,0);
@@ -8637,16 +8610,6 @@ function maybeShowTasmeeMuteNotice() {
     }
   } catch (e) {}
 }
-
-// يرقّم إدخالات السجل التي يضيفها التطبيق، ليعرف زر «خروج» كم خطوة يرجع حتى أول إدخال ثم يخرج فعلاً
-(function () {
-  var _origPush = history.pushState.bind(history);
-  history.pushState = function (st, t, u) {
-    var cur = (history.state && history.state.__i) || 0;
-    var ns = Object.assign({}, (st && typeof st === 'object') ? st : { v: st }, { __i: cur + 1 });
-    return _origPush(ns, t, u);
-  };
-})();
 
 // Intercept the hardware / browser back button
 window.addEventListener('popstate', function(e) {
@@ -10537,24 +10500,11 @@ function doCloseExitModal() {
   document.getElementById('exit-modal').style.display = 'none';
 }
 function doConfirmExit() {
-  // 1) حاول إغلاق النافذة (يعمل حين يسمح المتصفح)
+  // في المتصفح: أغلق التبويب إن أمكن، وإلا انتقل لصفحة فارغة
   try { window.close(); } catch(e) {}
-  // 2) وإلا ارجع إلى أول إدخال في السجل ثم اخرج منه بضغطة رجوع (هكذا يخرج التطبيق المثبّت كالتطبيقات الأخرى)
   setTimeout(function() {
-    var idx = (history.state && history.state.__i) || 0;
-    try { _ignoringPopstate = true; } catch(e) {}
-    if (idx > 0) {
-      history.go(-idx);
-      setTimeout(function() { history.back(); }, 250);
-    } else {
-      history.back();
-    }
-  }, 200);
-  // 3) آخر حل إن بقي التطبيق ظاهراً (متصفح عادي لا يسمح بالإغلاق)
-  setTimeout(function() {
-    try { _ignoringPopstate = false; } catch(e) {}
     window.location.replace('about:blank');
-  }, 2500);
+  }, 300);
 }
 // أسماء قديمة للتوافق
 function showExitDialog() { doShowExitModal(); }
