@@ -60,6 +60,16 @@
   .wird-juz-block.grp-done > .wird-juz-header .grp-left, .wird-hizb-block.grp-done > .wird-hizb-header .grp-left { color: var(--green); }
   .grp-chip { cursor: pointer; padding: 3px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.25); font-weight: 700; white-space: nowrap; user-select: none; }
   .wird-hizb-block.grp-done .wird-hizb-count, .wird-juz-block.grp-done .wird-juz-badge { border-color: var(--green); }
+
+/* ===== الشريط السفلي ===== */
+#bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500; display: flex; direction: rtl;
+  background: var(--bg2); border-top: 1px solid var(--border); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
+#bottom-nav .bn-item { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 2px; border-radius: 14px; cursor: pointer; color: var(--text-muted); font-family: 'Tajawal', sans-serif;
+  font-size: 11px; font-weight: 700; background: transparent; border: none; -webkit-tap-highlight-color: transparent; }
+#bottom-nav .bn-item .bn-ic { font-size: 22px; line-height: 1.1; }
+#bottom-nav .bn-item.active { color: var(--gold); background: rgba(201,162,39,0.14); }
+body { padding-bottom: 78px; }
 </style>
 <style>
   :root {
@@ -772,7 +782,7 @@
 
 @media print {
   body { padding: 10px; background: #fff !important; color: #000 !important; }
-  .pdf-btn { display: none !important; }
+  .pdf-btn, .pdf-btn-wrap { display: none !important; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th { background: #f0e8d0 !important; color: #000 !important; font-weight: 700; padding: 8px 6px; text-align: right; border: 1px solid #ccc; }
   td { padding: 6px; border: 1px solid #ddd; vertical-align: top; line-height: 1.7; }
@@ -866,13 +876,6 @@
         <div class="home-card-desc">مولّد أسئلة تسميع من محفوظك: اختر النطاق وعدد الأسئلة وصيغتها</div>
       </div>
     </div>
-    <div class="home-card" onclick="showPage('fullplan')" tabindex="0" role="button" aria-label="الخطة الكاملة للحفظ والمراجعة">
-      <div class="home-card-icon">🗺️</div>
-      <div class="home-card-text">
-        <div class="home-card-title">الخطة الكاملة للحفظ والمراجعة</div>
-        <div class="home-card-desc">مسار مستقل لحفظ القرآن كاملاً مع تنظيم المراجعة</div>
-      </div>
-    </div>
     <div class="home-card" onclick="showPage('practical')" tabindex="0" role="button" aria-label="نصائح عملية">
       <div class="home-card-icon">🛠️</div>
       <div class="home-card-text">
@@ -901,6 +904,22 @@
   </div>
 
 </div>
+
+<!-- الشريط السفلي -->
+<nav id="bottom-nav" aria-label="التنقل">
+  <button class="bn-item" data-nav="home" onclick="showHome()"><span class="bn-ic">🏠</span><span>الرئيسية</span></button>
+  <button class="bn-item" data-nav="today" onclick="showPage('today')"><span class="bn-ic">📖</span><span>ورد اليوم</span></button>
+  <button class="bn-item" data-nav="quran" onclick="showPage('quran')"><span class="bn-ic">📚</span><span>الأرباع</span></button>
+  <button class="bn-item" data-nav="schedule" onclick="showPage('schedule')"><span class="bn-ic">📅</span><span>الجدول</span></button>
+  <button class="bn-item" data-nav="settings" onclick="showPage('settings')"><span class="bn-ic">⚙️</span><span>الإعدادات</span></button>
+  <button class="bn-item" data-nav="fullplan" onclick="showPage('fullplan')"><span class="bn-ic">🗺️</span><span>الخطة البديلة</span></button>
+</nav>
+<script>
+function updateBottomNav(name) {
+  document.querySelectorAll('#bottom-nav .bn-item').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-nav') === name); });
+}
+updateBottomNav('home');
+</script>
 
 <!-- نافذة تأكيد الخروج -->
 <div id="exit-modal" style="
@@ -1036,7 +1055,7 @@
         <div class="guide-step">
           <div class="guide-step-num">٨</div>
           <div class="guide-step-text">
-            إن كنت تريد خطة كاملة للمراجعة والحفظ يوماً بيوم حتى الختم قابلة للطباعة مع تقدير تلقائي لعدد الأيام المتبقية وتاريخ الختم، فيوجد ذلك تحت قسم <strong>الخطة الكاملة للحفظ والمراجعة</strong>. القسم مختلف قليلاً عن مبدأ التطبيق، ويمكنك الاطلاع على تفاصيله هناك.
+            إن كنت تريد خطة كاملة للمراجعة والحفظ يوماً بيوم حتى الختم قابلة للطباعة مع تقدير تلقائي لعدد الأيام المتبقية وتاريخ الختم، فيوجد ذلك تحت قسم <strong>خطة الحفظ إلى الختم (بمسارين)</strong>. القسم مختلف قليلاً عن مبدأ التطبيق، ويمكنك الاطلاع على تفاصيله هناك.
           </div>
         </div>
         <div class="guide-step">
@@ -1208,23 +1227,23 @@
 <!-- FULL PLAN PAGE -->
 <div class="back-bar" id="back-fullplan" style="display:none;">
   <button class="back-btn" onclick="showHome()">← رجوع</button>
-  <div class="back-bar-title">🗺️ الخطة الكاملة</div>
+  <div class="back-bar-title">🗺️ الخطة البديلة</div>
   <div class="back-bar-spacer"></div>
 </div>
 <div class="page" id="page-fullplan">
   <div class="quran-header">
-    <h2>🗺️ الخطة الكاملة للحفظ والمراجعة</h2>
+    <h2>🗺️ خطة الحفظ إلى الختم (بمسارين)</h2>
   </div>
   <div class="settings-section" style="margin-bottom:16px;">
     <div class="setting-desc" style="margin-bottom:14px;line-height:1.9;">
       خطة مستقلة عن دورة الأرباع — تضعك على مسار واضح لحفظ القرآن كاملاً مع مراجعة تلقائية:<br>
       <strong>الجديد:</strong> 7 أيام متتالية • <strong>الراسخ:</strong> <span id="fullplan-rasikh-note">كل 15 يوماً</span> بترتيب المصحف<br>
       وما لم يُحفظ بعد يُوضع له تلقائياً بالترتيب، بعدد الأيام الذي تحدده أدناه لكل ربع، ثم يُراجَع 7 أيام متتالية، ثم ينتقل إلى الراسخ.<br>
-      واضغط "⬇️ تحميل الخطة" أدناه لتنزيل <strong>الخطة الكاملة يوماً بيوم حتى ختم الحفظ كله</strong>، لا خطة اليوم فقط.
+      واضغط "⬇️ تحميل الخطة" أدناه لتنزيل <strong>الخطة يوماً بيوم حتى ختم الحفظ كله</strong>، لا خطة اليوم فقط.
     </div>
     <div class="setting-row">
       <div>
-        <div class="setting-label">تفعيل الخطة الكاملة</div>
+        <div class="setting-label">تفعيل خطة الحفظ إلى الختم (بمسارين)</div>
         <div class="setting-desc" id="fullplan-status-text">غير مفعّلة</div>
       </div>
       <button id="fullplan-toggle-btn" class="num-btn" style="width:auto;padding:10px 18px;border-radius:12px;" onclick="toggleFullPlan()">🗺️ تفعيل</button>
@@ -1330,6 +1349,10 @@
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
       <span style="font-size:14px;font-weight:700;">تفعيل ورد التلاوة</span>
       <button id="tilawa-toggle-btn" onclick="toggleTilawaOn()" style="padding:6px 16px;border-radius:20px;border:2px solid #2dd4bf;background:transparent;color:#2dd4bf;font-family:'Tajawal',sans-serif;font-size:13px;font-weight:700;cursor:pointer;">متوقف</button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+      <span style="font-size:14px;">إخفاء بطاقته من ورد اليوم عند التوقف</span>
+      <button id="hide-tilawa-btn" onclick="toggleHideTilawaOff()" style="padding:6px 16px;border-radius:20px;border:2px solid #2dd4bf;background:transparent;color:#2dd4bf;font-family:'Tajawal',sans-serif;font-size:13px;cursor:pointer;">ظاهرة</button>
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
       <span style="font-size:14px;">الحزب الذي أبدأ منه</span>
@@ -2864,6 +2887,13 @@ function setMushaf(m) {
   renderAll();
   showToast(m === 'tahajod' ? '📖 تم اختيار مصحف التهجد' : '📖 تم اختيار مصحف التجويد');
 }
+function toggleHideTilawaOff() {
+  state.hideTilawaOff = !state.hideTilawaOff;
+  saveState();
+  updateTilawaSettingsUI();
+  renderAll();
+  showToast(state.hideTilawaOff ? 'تم إخفاء بطاقة ورد التلاوة عند توقفه' : 'ستظهر بطاقة ورد التلاوة عند توقفه');
+}
 function updateMushafUI() {
   [['mushaf-tajweed-btn', !isTahajod()], ['mushaf-tahajod-btn', isTahajod()]].forEach(([id, on]) => {
     const b = document.getElementById(id);
@@ -3406,6 +3436,7 @@ let state = {
   fullPlanWeakSince: {},       // n -> fullPlanDay الذي بدأ فيه الربع "ضعيفاً" (لترقيته تلقائياً إلى متين بعد مدة)
   fullPlanAutoStrong: {},      // n -> fullPlanDay الذي أصبح فيه الربع "متين" تلقائياً (لحساب شهر قبل ترقيته إلى راسخ)
   itemsDoneToday: {},         // n -> true لكل ربع ضغط المستخدم "تم" عليه اليوم (لتمييز المُنجز عن المتبقي)
+  hideTilawaOff: false,       // إخفاء بطاقة ورد التلاوة من ورد اليوم حين يكون غير مفعّل
   tilawaOn: false,            // ورد التلاوة (حزب نظراً يومياً) مفعّل؟
   tilawaAmount: 1,            // عدد الأحزاب اليومية (1-4)
   tilawaDoneAmount: null,
@@ -3453,7 +3484,7 @@ function ensureLevelTimestamps() {
 function getRasikhList() {
   const newMap = state.newArba3 || {};
   return (state.memorized || [])
-    .filter(n => !newMap[n] && ((state.levels || {})[n] || 'strong') === 'rasikh')
+    .filter(n => (newMap[n] === undefined) && ((state.levels || {})[n] || 'strong') === 'rasikh')
     .sort((a, b) => a - b);
 }
 // entryDay = اليوم الذي حدث فيه التغيير؛ يُوضع الربع الداخل من اليوم التالي فصاعداً
@@ -3462,42 +3493,41 @@ function syncRasikhDays(R, entryDay) {
   if (!days || days <= 0) return;
   const marker = (state.cycleCount || 0) + '|' + days;
   let changed = false;
-  if (!state.rasikhDay || state.rasikhDayMarker !== marker) {
-    // بداية دورة (أو أول تشغيل): توزيع متساوٍ على أيام الدورة مرة واحدة ثم يُحفظ
-    const map = {};
-    const perDay = Math.floor(R.length / days);
-    const extra = R.length % days;
+  // يوزّع قائمة أرباع (مرتبة بترتيب المصحف) على الأيام from..days في كتل متتالية متساوية
+  const chunk = (list, from, map) => {
+    const span = days - from + 1;
+    if (span <= 0 || !list.length) return;
+    const perDay = Math.floor(list.length / span), extra = list.length % span;
     let idx = 0;
-    for (let d = 0; d < days; d++) {
+    for (let d = 0; d < span; d++) {
       const count = perDay + (d < extra ? 1 : 0);
-      R.slice(idx, idx + count).forEach(n => { map[n] = d + 1; });
+      list.slice(idx, idx + count).forEach(n => { map[n] = from + d; });
       idx += count;
     }
+  };
+  if (!state.rasikhDay || state.rasikhDayMarker !== marker) {
+    // بداية دورة (أو أول تشغيل): توزيع متتابع حسب المصحف على كل أيام الدورة مرة واحدة ثم يُحفظ
+    const map = {};
+    chunk(R.slice().sort((a, b) => a - b), 1, map);
     state.rasikhDay = map;
     state.rasikhDayMarker = marker;
+    state.rasikhLayoutV = 2;
     changed = true;
   } else {
     const map = state.rasikhDay;
     const rset = new Set(R);
     // ربع خرج من الراسخ: يُترك مكانه فارغاً ولا يتحرك غيره
     Object.keys(map).forEach(k => { if (!rset.has(Number(k))) { delete map[k]; changed = true; } });
-    // ربع دخل في الراسخ: يوضع من اليوم التالي في أول يوم عدد أرباعه دون المتوسط
+    // ربع دخل في الراسخ (أو تخطيط قديم متبعثر): تُعاد كتلة الأيام القادمة فقط، متتابعة حسب المصحف
+    // أما الأيام التي مضت (واليوم الحالي إن بدأ إنجازه) فتبقى كما هي
     const missing = R.filter(n => map[n] === undefined);
-    if (missing.length) {
-      const counts = new Array(days + 2).fill(0);
-      Object.keys(map).forEach(k => { const d = map[k]; if (d >= 1 && d <= days) counts[d]++; });
-      const target = Math.ceil(R.length / days);
-      const first = (entryDay || state.currentDay || 1) + 1;
-      missing.forEach(n => {
-        if (first > days) return;   // آخر الدورة: يدخل في توزيع الدورة القادمة
-        let pick = -1;
-        for (let d = first; d <= days; d++) { if (counts[d] < target) { pick = d; break; } }
-        if (pick < 0) {
-          pick = first;
-          for (let d = first; d <= days; d++) { if (counts[d] < counts[pick]) pick = d; }
-        }
-        map[n] = pick; counts[pick]++; changed = true;
-      });
+    if (missing.length || state.rasikhLayoutV !== 2) {
+      const fixedUpTo = Math.max(0, entryDay || 0);
+      const free = R.filter(n => map[n] === undefined || map[n] > fixedUpTo).sort((a, b) => a - b);
+      free.forEach(n => { delete map[n]; });
+      chunk(free, fixedUpTo + 1, map);   // آخر الدورة: يدخل في توزيع الدورة القادمة
+      state.rasikhLayoutV = 2;
+      changed = true;
     }
   }
   if (changed) saveState();
@@ -3509,7 +3539,7 @@ function getSchedule() {
   ensureLevelTimestamps();
   const newMap = state.newArba3 || {};
   // newMap is the single source of truth for "new" — levels value is irrelevant for new
-  const newNums = state.memorized.filter(n => !!newMap[n]).sort((a,b)=>a-b);
+  const newNums = state.memorized.filter(n => (newMap[n] !== undefined)).sort((a,b)=>a-b);
   const newSet  = new Set(newNums);
 
   const rasikh = state.memorized.filter(n => !newSet.has(n) && (state.levels[n]||'strong') === 'rasikh').sort((a,b)=>a-b);
@@ -3526,7 +3556,8 @@ function getSchedule() {
 
   // راسخ: مرة واحدة فقط خلال الدورة، في يومه الثابت المحفوظ (state.rasikhDay)
   if (rasikh.length && state.days > 0) {
-    syncRasikhDays(rasikh, state.currentDay || 1);
+    const _anyDone = Object.keys(state.itemsDoneToday || {}).length > 0;
+    syncRasikhDays(rasikh, Math.max(0, (state.currentDay || 1) - (_anyDone ? 0 : 1)));
     rasikh.forEach(n => {
       const d = state.rasikhDay[n];
       if (d >= 1 && d <= state.days) {
@@ -3816,7 +3847,7 @@ function renderToday() {
 
     // Incomplete new arba3 (didn't finish 7 days within the cycle)
     const incompleteNew = state.memorized
-      .filter(n => !!newMap[n])
+      .filter(n => (newMap[n] !== undefined))
       .map(n => {
         const addedDay = newMap[n];
         const daysCompleted = Math.min(Math.max(0, dayInCycle - addedDay), 7);
@@ -4026,7 +4057,7 @@ function renderToday() {
 
           hizbArba3Today.forEach(a => {
             const rawLvl = state.levels && state.levels[a.n];
-            const isNew = !!(state.newArba3 && state.newArba3[a.n]);
+            const isNew = !!(state.newArba3 && state.newArba3[a.n] !== undefined);
             const lvl = isNew ? 'new' : (rawLvl === 'weak' ? 'weak' : rawLvl === 'rasikh' ? 'rasikh' : 'strong');
             const lvlLabel = lvl === 'new' ? '✨ جديد' : lvl === 'weak' ? '⚠ ضعيف' : lvl === 'rasikh' ? '🥇 راسخ' : '✦ متين';
             const isDone = !!doneMap[a.n];
@@ -4763,7 +4794,7 @@ function goToWeakArba3() {
   // Find juz numbers that contain weak arba3
   const newMap = state.newArba3 || {};
   const weakNums = new Set(
-    state.memorized.filter(n => !newMap[n] && (state.levels[n]||'strong') === 'weak')
+    state.memorized.filter(n => (newMap[n] === undefined) && (state.levels[n]||'strong') === 'weak')
   );
   const weakJuz = new Set(
     ALL_ARBA3.filter(a => weakNums.has(a.n)).map(a => a.j)
@@ -4855,7 +4886,7 @@ function renderQuran() {
       hizbArba3.forEach(a => {
         const isM = memSet.has(a.n);
         const lvl = state.levels[String(a.n)] || state.levels[a.n] || 'strong';
-        const isNew = !!(state.newArba3 && state.newArba3[a.n]);
+        const isNew = !!(state.newArba3 && state.newArba3[a.n] !== undefined);
         const surahLine = a.surah ? `<div class="rub-surah">${a.surah}</div>` : '';
         const statusClass = !isM ? '' : isNew ? 'status-new' : lvl === 'weak' ? 'status-weak' : lvl === 'rasikh' ? 'status-rasikh' : 'status-strong';
         html += `<div class="rub-row ${statusClass}" style="flex-wrap:wrap;">
@@ -5355,8 +5386,9 @@ function localDateStr(d) {
   return y + '-' + m + '-' + day;
 }
 
+var __simDate = null;
 function todayStr() {
-  return localDateStr(new Date());
+  return __simDate || localDateStr(new Date());
 }
 
 // توافق مع البيانات القديمة: لو ما كان في تاريخ بداية دورة مسجَّل، نستنتجه من اليوم الحالي الحقيقي
@@ -5625,6 +5657,7 @@ function goEnableTilawa() {
 function buildTilawaCardHtml() { return buildTilawaCardOnlyHtml() + buildSunnahCardHtml(); }
 function buildTilawaCardOnlyHtml() {
   if (!state.tilawaOn) {
+    if (state.hideTilawaOff) return '';
     return `<div id="tilawa-card" style="margin:0 0 18px;">
     <div style="padding:8px 12px;background:#10282a;border:1px solid #2dd4bf;border-radius:8px;color:#5eead4;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;">
       📗 ورد التلاوة للختمة نظرا
@@ -5738,6 +5771,12 @@ function updateTilawaSettingsUI() {
     b.style.background = state.tilawaOn ? '#2dd4bf' : 'transparent';
     b.style.color = state.tilawaOn ? '#06231f' : '#2dd4bf';
   }
+  const hb = document.getElementById('hide-tilawa-btn');
+  if (hb) {
+    hb.textContent = state.hideTilawaOff ? 'مخفية ✓' : 'ظاهرة';
+    hb.style.background = state.hideTilawaOff ? '#2dd4bf' : 'transparent';
+    hb.style.color = state.hideTilawaOff ? '#06231f' : '#2dd4bf';
+  }
   const v = document.getElementById('tilawa-hizb-val');
   if (v && document.activeElement !== v) v.value = tilawaClampHizb(state.tilawaHizb);
   const n = document.getElementById('tilawa-settings-note');
@@ -5750,11 +5789,22 @@ function updateTilawaSettingsUI() {
 
 // ===== الأوراد المسنونة (الكهف الجمعة، السجدة والإنسان الخميس، الملك والسجدة كل ليلة) =====
 const SUNNAH_ITEMS = [
-  { id: 'kahf',  day: 5,    title: 'سورة الكهف',                          sub: 'ورد يوم الجمعة · 20 دقيقة', min: 20 },
-  { id: 'thu',   day: 4,    title: 'مراجعة السجدة والإنسان',              sub: 'لصلاة فريضة فجر الجمعة · 10 دقائق', min: 10 },
-  { id: 'mulk',  day: null, title: 'سورة الملك',                          sub: 'ورد كل ليلة · 5 دقائق', min: 5 },
-  { id: 'sajda', day: null, title: 'سورة السجدة',                         sub: 'ورد كل ليلة · 5 دقائق', min: 5 }
+  { id: 'kahf',  day: 5,    surahs: [18], title: 'سورة الكهف',                          sub: 'ورد يوم الجمعة · 20 دقيقة', min: 20 },
+  { id: 'thu',   day: 4,    surahs: [32, 76], title: 'مراجعة السجدة والإنسان',              sub: 'لصلاة فريضة فجر الجمعة · 10 دقائق', min: 10 },
+  { id: 'mulk',  day: null, surahs: [67], title: 'سورة الملك',                          sub: 'ورد كل ليلة · 5 دقائق', min: 5 },
+  { id: 'sajda', day: null, surahs: [32], title: 'سورة السجدة',                         sub: 'ورد كل ليلة · 5 دقائق', min: 5 }
 ];
+// صفحة بداية السورة في مصحف التجويد (المدني)
+const SUNNAH_SURAH_PAGE = { 18: 293, 32: 415, 67: 562, 76: 578 };
+const SUNNAH_SURAH_NAME = { 18: 'الكهف', 32: 'السجدة', 67: 'الملك', 76: 'الإنسان' };
+function sunnahSurahUrl(s) {
+  if (!isTahajod()) return mushafLink(SUNNAH_SURAH_PAGE[s]);
+  const a = fpAtoms().list.find(x => x.s === s && x.a1 === 1);   // الربع الذي تبدأ فيه السورة
+  return mushafLink(tahajodStart(a.n) + 1);
+}
+function sunnahLinks(it) {
+  return it.surahs.map(s => `<a class="quran-link" href="${sunnahSurahUrl(s)}" onclick="openExternal(this.href);return false;">📖 اقرأ ${it.surahs.length > 1 ? SUNNAH_SURAH_NAME[s] : 'الورد'} (بالانترنت)</a>`).join(' &nbsp; ');
+}
 function sunnahTodayKey() {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -5790,6 +5840,7 @@ function buildSunnahCardHtml() {
       <div style="flex:1;min-width:0;">
         <div style="font-size:15px;font-weight:700;color:var(--text);">${it.title}</div>
         <div style="font-size:12px;color:var(--text-muted);">${it.sub}</div>
+        <div class="wird-page-link" style="margin-top:6px;">${sunnahLinks(it)}</div>
       </div>
       <button onclick="toggleSunnahDone('${it.id}')" style="padding:5px 14px;border-radius:8px;border:2px solid ${done ? '#3fb950' : '#d4a72c'};background:${done ? 'rgba(63,185,80,0.2)' : 'transparent'};color:${done ? '#3fb950' : '#d4a72c'};font-family:'Tajawal',sans-serif;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">${done ? 'تم ✓' : 'تم'}</button>
     </div>`;
@@ -6487,9 +6538,9 @@ function toggleFullPlan() {
   if (state.fullPlanEnabled) {
     if (!state.fullPlanDay) state.fullPlanDay = 1;
     fullPlanEnsureCurrentQuarter();
-    showToast('🗺️ تم تفعيل الخطة الكاملة للحفظ والمراجعة');
+    showToast('🗺️ تم تفعيل خطة الحفظ إلى الختم (بمسارين)');
   } else {
-    showToast('تم إيقاف الخطة الكاملة للحفظ والمراجعة');
+    showToast('تم إيقاف خطة الحفظ إلى الختم (بمسارين)');
   }
   saveState();
   renderFullPlanSettings();
@@ -7012,7 +7063,7 @@ function fullPlanGetTodayTasks() {
   const day = state.fullPlanDay || 1;
   const newMap = state.newArba3 || {};
   const since = fpStateNewSince();
-  const R = fpRasikhToday(fpStateRasikhCur(), fpQuarterIds(state.memorized.filter(n => !newMap[n])), day);
+  const R = fpRasikhToday(fpStateRasikhCur(), fpQuarterIds(state.memorized.filter(n => (newMap[n] === undefined))), day);
 
   let newTask = null;
   if (state.fullPlanCurrentQuarter) {
@@ -7023,7 +7074,7 @@ function fullPlanGetTodayTasks() {
   }
 
   // مراجعة الجديد اليوم: كل ربع دخل مرحلة "جديد" (بعد إتمام حفظه) ولم يكمل بعد 7 أيام مراجعة متتالية
-  const newReviewToday = state.memorized.filter(n => !!newMap[n]).map(n => ({
+  const newReviewToday = state.memorized.filter(n => (newMap[n] !== undefined)).map(n => ({
     n,
     dayOfNew: Math.min(7, (day - since[n]) + 1)
   }));
@@ -7061,7 +7112,7 @@ function fullPlanSimulateComplete() {
   while (iterations < 3650) {
     iterations++;
     ensureCurrent();
-    const R = fpRasikhToday(cur, fpQuarterIds(memorized.filter(n => !newArba3[n])), day);
+    const R = fpRasikhToday(cur, fpQuarterIds(memorized.filter(n => newArba3[n] === undefined)), day);
     let newTask = null;
     if (currentQuarter) {
       const dayOfN = Math.min(totalDaysPerNew, (day - (currentStartDay || day)) + 1);
@@ -7096,14 +7147,14 @@ function renderFullPlan() {
   if (!container) return;
 
   if (!state.fullPlanEnabled) {
-    container.innerHTML = `<div class="quran-guide-card"><div class="quran-guide-row"><span>الخطة الكاملة غير مفعّلة بعد. فعّلها من الزر أعلاه.</span></div></div>`;
+    container.innerHTML = `<div class="quran-guide-card"><div class="quran-guide-row"><span>خطة الحفظ إلى الختم (بمسارين) غير مفعّلة بعد. فعّلها من الزر أعلاه.</span></div></div>`;
     return;
   }
 
   const { newTask, newReviewToday, rasikhItems, rasikhDayNo } = fullPlanGetTodayTasks();
   let html = `<div class="sched-header" style="margin-bottom:14px;">
     <div class="sched-title" style="font-size:16px;">خطة اليوم</div>
-    <button class="pdf-btn" id="exportFullPlanPdfBtn" onclick="exportFullPlanPDF()">⬇️ تحميل الخطة الكاملة</button>
+    <button class="pdf-btn" id="exportFullPlanPdfBtn" onclick="exportFullPlanPDF()">⬇️ تحميل الخطة</button>
   </div>`;
 
   if (state.memorized.length < 240) {
@@ -8527,6 +8578,7 @@ function showPage(name) {
   document.querySelectorAll('.back-bar').forEach(b => b.style.display = 'none');
   document.getElementById('page-'+name).classList.add('active');
   document.getElementById('back-'+name).style.display = 'flex';
+  try { updateBottomNav(name); } catch (e) {}
   if (name === 'today') renderToday();
   if (name === 'quran') renderQuran();
   if (name === 'settings') { renderSettings(); updateMushafUI(); }
@@ -8544,6 +8596,7 @@ function showPage(name) {
 
 function showHome() {
   document.getElementById('home-screen').style.display = 'flex';
+  try { updateBottomNav('home'); } catch (e) {}
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.back-bar').forEach(b => b.style.display = 'none');
   window.scrollTo(0,0);
@@ -8724,7 +8777,7 @@ function renderSchedule() {
       <div style="font-size:48px;margin-bottom:16px;">📋</div>
       <div style="font-family:'Amiri',serif;font-size:18px;color:var(--gold);margin-bottom:8px;">لا يوجد جدول بعد</div>
       <div style="font-size:14px;">سجّل محفوظاتك أولاً من صفحة الأرباع</div>
-    </div>`;
+    </div>` + '<div style="padding:0 16px;">' + scheduleDownloadButtonsHtml().replace('<button class="pdf-btn" id="exportPdfBtn" onclick="exportSchedulePDF()">⬇️ تحميل الجدول</button>','') + '</div>';
     return;
   }
 
@@ -8734,7 +8787,7 @@ function renderSchedule() {
   const dateForDay = (dayNum) => getDateForCycleDay(dayNum);
   let html = `<div class="sched-header">
     <div class="sched-title">جدول دورة المراجعة</div>
-    <button class="pdf-btn" id="exportPdfBtn" onclick="exportSchedulePDF()">⬇️ تحميل الجدول</button>
+    ${scheduleDownloadButtonsHtml()}
   </div>
   <div class="sched-info">
     دورة من <strong style="color:var(--text)">${state.days}</strong> يوم مراجعة
@@ -8761,7 +8814,7 @@ function renderSchedule() {
     }
 
     const levelOf = (n) => {
-      if (newMap[n]) return 'new';
+      if (newMap[n] !== undefined) return 'new';
       const l = state.levels[n] || 'strong';
       return (l === 'weak' || l === 'rasikh') ? l : 'strong';
     };
@@ -8889,6 +8942,255 @@ function exportSchedulePDF() {
   }
 }
 
+// ============================================================
+// خطة الحفظ الكاملة بطريقة الموبايل (محاكاة يوماً بيوم على نسخة من البيانات — لا تغيّر بيانات المستخدم)
+// ============================================================
+function schedBadgeFor(lvl) {
+  return lvl === 'new'    ? '<span class="badge-new">✨ جديد</span>'
+       : lvl === 'weak'   ? '<span class="badge-weak">⚠ ضعيف</span>'
+       : lvl === 'rasikh' ? '<span class="badge-rasikh">🥇 راسخ</span>'
+       :                    '<span class="badge-strong">✦ متين</span>';
+}
+function schedBuildBlockHtml(nums, levelOf) {
+      const list = [...new Set(nums)]
+        .map(n => ALL_ARBA3.find(a => a.n === n))
+        .filter(Boolean)
+        .sort((x, y) => x.n - y.n);
+      const byHizb = {};
+      const hizbOrder = [];
+      list.forEach(a => {
+        if (!byHizb[a.h]) { byHizb[a.h] = []; hizbOrder.push(a.h); }
+        byHizb[a.h].push(a);
+      });
+      return hizbOrder.map(h => {
+        const sorted = byHizb[h];
+        const levels = sorted.map(a => levelOf(a.n));
+        if (sorted.length === 4 && levels.every(l => l === levels[0])) {
+          // الحزب كامل وبنفس التصنيف: سطر مختصر مع شارة التصنيف
+          const first = sorted[0];
+          const last = sorted[sorted.length - 1];
+          const nextRub = ALL_ARBA3.find(x => x.n === last.n + 1);
+          const startPage = mushafPage(first);
+          const endPage = isTahajod() ? tahajodEnd(last.n) : (nextRub ? Math.max(first.page, nextRub.page - 1) : 604);
+          const pages = startPage === endPage ? `ص${startPage}` : `ص${startPage}-${endPage}`;
+          return `<div class="sched-hizb-block"><span class="sched-rub">الحزب ${h} (كله) <span class="sched-rub-surah">${first.name}</span> <span class="sched-rub-meta">ج${first.j} ${pages} ${schedBadgeFor(levels[0])}</span></span></div>`;
+        }
+        const label = sorted.length === 1 ? 'ربع واحد' : `${sorted.length} أرباع`;
+        const itemsHtml = sorted.map(a => {
+          return `<span class="sched-rub sched-rub-sub"><sup style='font-size:9px;opacity:0.7;'>${a.n}</sup> ${a.name}${a.surah ? ' <span class="sched-rub-surah">' + a.surah + '</span>' : ''} <span class="sched-rub-meta">ج${a.j}ح${a.h}ر${a.r} ص${mushafPage(a)} ${schedBadgeFor(levelOf(a.n))}</span></span>`;
+        }).join('');
+        return `<div class="sched-hizb-block"><span class="sched-rub sched-hizb-header">${label} من الحزب ${h}</span>${itemsHtml}</div>`;
+      }).join('');
+    }
+
+function mobilePlanAvailable() { return state.memTransitionMode !== 'manual'; }
+
+function mobilePlanSimulate() {
+  const realState = state;
+  const saved = {
+    saveState: saveState, showToast: showToast, showPromotionModal: showPromotionModal,
+    renderToday: renderToday, setTimeout: window.setTimeout, scrollTo: window.scrollTo
+  };
+  const rows = [];
+  let truncated = false;
+  try {
+    state = JSON.parse(JSON.stringify(realState));
+    saveState = function () {}; showToast = function () {}; showPromotionModal = function () {};
+    renderToday = function () {}; window.setTimeout = function () { return 0; }; window.scrollTo = function () {};
+
+    const startStr = localDateStr(new Date());
+    const dAdd = (s, k) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + k); return localDateStr(d); };
+    state.memTransitionMode = 'auto';
+    if (!state.curMemQuarter && !state.hifzCompleted) {
+      const nx = fullPlanNextUnmemorized();
+      if (nx) { state.curMemQuarter = nx; state.curMemQuarterDate = startStr; }
+    }
+    state.curMemQuarterDuration = state.curMemQuarterDuration || 3;
+    const startCycle = state.cycleCount || 0;
+    const totalDays = () => state.days + state.restDays;
+    const isFinished = () => state.memorized.length >= 240 && !Object.keys(state.newArba3 || {}).length
+      && !Object.keys(state.weakArba3 || {}).length && !Object.keys(state.strongArba3 || {}).length
+      && !state.curMemQuarter;
+
+    for (let i = 0; i < 4000; i++) {
+      const dateStr = dAdd(startStr, i);
+      __simDate = dateStr;
+      const row = { i, date: dateStr, events: [] };
+      if ((state.currentDay || 1) > totalDays()) { restartCycle(); row.events.push('cycle'); }
+      // انتقال الحفظ التلقائي (يحدث عند فتح التطبيق قبل عرض اليوم)
+      const before = state.curMemQuarter;
+      if (before && checkMemQuarterAutoAdvance()) row.finishedQ = before;
+      row.cycleNo = (state.cycleCount || 0) - startCycle + 1;
+      row.cycleDay = state.currentDay || 1;
+      row.totalDays = totalDays();
+      // الحفظ الحالي
+      if (state.curMemQuarter) {
+        const el = Math.max(0, Math.round((new Date(dateStr) - new Date(state.curMemQuarterDate)) / 86400000));
+        row.memQ = state.curMemQuarter; row.memDay = el + 1; row.memOf = state.curMemQuarterDuration;
+      }
+      // مراجعة اليوم
+      const sch = getSchedule();
+      const e = sch[row.cycleDay - 1];
+      row.rest = !!(e && e.rest);
+      row.newR = []; row.strongR = []; row.weakR = []; row.rasikhR = [];
+      if (e) {
+        const newMap = state.newArba3 || {};
+        e.arba3.forEach(n => {
+          const it = { n, dib: e.dayInBlock[n], bs: e.blockSizeOf[n] };
+          if (newMap[n] !== undefined) row.newR.push(it);
+          else {
+            const lv = state.levels[n] || 'strong';
+            if (lv === 'rasikh') row.rasikhR.push(it); else if (lv === 'weak') row.weakR.push(it); else row.strongR.push(it);
+          }
+        });
+        [row.newR, row.strongR, row.weakR, row.rasikhR].forEach(a => a.sort((x, y) => x.n - y.n));
+        const levelOf = (n) => {
+          if (newMap[n] !== undefined) return 'new';
+          const l = state.levels[n] || 'strong';
+          return (l === 'weak' || l === 'rasikh') ? l : 'strong';
+        };
+        const prim = e.primary || [], rep = (e.repeat || []).filter(n => !prim.includes(n));
+        row.repN = rep.length; row.primN = prim.length;
+        row.repHtml = rep.length ? schedBuildBlockHtml(rep, levelOf) : '';
+        row.primHtml = prim.length ? schedBuildBlockHtml(prim, levelOf) : '';
+      }
+      // الأوراد
+      if (state.tilawaOn) row.tilawa = { hizb: state.tilawaHizb, half: state.tilawaHalf ? 1 : 0 };
+      const wd = new Date(dateStr + 'T00:00:00').getDay();
+      row.sunnahMin = SUNNAH_ITEMS.filter(it => sunnahEnabled(it.id) && (it.day === null || it.day === wd)).map(it => ({ title: it.title, min: it.min }));
+      row.wd = wd;
+      rows.push(row);
+      markDone();
+      if (isFinished()) break;
+      if (i === 3999) truncated = true;
+    }
+  } finally {
+    state = realState;
+    saveState = saved.saveState; showToast = saved.showToast; showPromotionModal = saved.showPromotionModal;
+    renderToday = saved.renderToday; window.setTimeout = saved.setTimeout; window.scrollTo = saved.scrollTo;
+    __simDate = null;
+  }
+  return { rows, truncated };
+}
+
+function exportMobilePlanPDF() {
+  if (!mobilePlanAvailable()) { alert('هذا الخيار يعمل فقط عند اختيار الانتقال التلقائي بين الأرباع. غيّره من إعدادات الحفظ ثم أعد المحاولة.'); return; }
+  if (state.hifzCompleted && state.memorized.length >= 240) { alert('أتممت حفظ كل الأرباع، لا توجد خطة حفظ متبقية.'); return; }
+  let sim;
+  try { sim = mobilePlanSimulate(); } catch (e) { alert('تعذّر إنشاء الخطة: ' + (e && e.message || e)); return; }
+  const rows = sim.rows;
+  const wdNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const fmt = (s) => new Date(s + 'T00:00:00').toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
+  const qName = (n) => { const a = ALL_ARBA3.find(x => x.n === n); return a ? a.name : ''; };
+  const ranges = (arr) => {
+    const ns = arr.map(x => x.n), out = [];
+    for (let i = 0; i < ns.length;) {
+      let j = i; while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++;
+      out.push(j > i ? ns[i] + '–' + ns[j] : '' + ns[i]); i = j + 1;
+    }
+    return out.join('، ');
+  };
+  const listNamed = (arr, label, cls) => arr.length ? `<div><span class="${cls}">${label}</span> ` + arr.map(it =>
+    `ربع ${it.n} — ${qName(it.n)}${it.bs > 1 ? ' <span class="sched-rub-meta">(يوم ' + it.dib + '/' + it.bs + ')</span>' : ''}`).join(' · ') + '</div>' : '';
+  const rowsHTML = rows.map(r => {
+    const memCell = r.memQ ? `🌱 ربع ${r.memQ} — ${qName(r.memQ)} <span class="sched-rub-meta">(يوم ${r.memDay} من ${r.memOf})</span>` : '<span class="sched-empty">—</span>';
+    const note = r.finishedQ ? `<div class="sched-rub-meta" style="color:#1a6b1a;font-weight:700;">✔ أتممت ربع ${r.finishedQ} — يبدأ مراجعته (جديد)</div>` : '';
+    let rev = '';
+    if (r.repN) rev += `<span class="sched-sec-title sched-sec-repeat">🔁 ورد التكرار والتثبيت (${r.repN})</span>` + r.repHtml;
+    if (r.primN) rev += `<span class="sched-sec-title sched-sec-primary">📘 ورد المراجعة الدورية (${r.primN})</span>` + r.primHtml;
+    if (!rev) rev = r.rest ? '<span class="sched-empty">🌙 يوم راحة</span>' : '<span class="sched-empty">—</span>';
+    if (r.memQ) rev = `<span class="sched-sec-title sched-sec-mem">🌱 حفظ جديد: ربع ${r.memQ} — ${qName(r.memQ)} (يوم ${r.memDay} من ${r.memOf})</span>` + (r.finishedQ ? `<div class="sched-rub-meta" style="color:#1a6b1a;font-weight:700;margin-bottom:3px;">✔ أتممت ربع ${r.finishedQ} — تبدأ مراجعته (جديد)</div>` : '') + rev;
+    const revCnt = r.newR.length + r.strongR.length + r.weakR.length + r.rasikhR.length;
+    const parts = [];
+    let tot = 0;
+    if (revCnt) { const m = revCnt * getReviewMin(); tot += m; parts.push('مراجعة ' + formatMinutes(m)); }
+    if (r.memQ) { const m = getMemMin(); tot += m; parts.push('حفظ ' + formatMinutes(m)); }
+    if (r.tilawa) { const m = getTilawaMin(); tot += m; parts.push('تلاوة ' + formatMinutes(m)); }
+    r.sunnahMin.forEach(it => { tot += it.min; parts.push(it.title + ' ' + formatMinutes(it.min)); });
+    const wirds = tot ? ['<b>⏱️ نحو ' + formatMinutes(tot) + '</b>'].concat(parts.map(x => '<span class="sched-rub-meta">' + x + '</span>')) : [];
+    return `<tr${r.rest ? ' class="rest-row"' : ''}>
+      <td class="sched-day-num">${r.i + 1}</td>
+      <td style="font-size:11px;white-space:nowrap;">${wdNames[r.wd]}<br>${fmt(r.date)}<div class="sched-rub-meta">دورة ${r.cycleNo} · يوم ${r.cycleDay}/${r.totalDays}</div></td>
+      <td>${rev}</td>
+      <td style="font-size:10px;">${wirds.length ? wirds.join('<br>') : '<span class="sched-empty">—</span>'}</td>
+    </tr>`;
+  }).join('');
+  const last = rows[rows.length - 1];
+  const dur = state.curMemQuarterDuration || 3;
+  const fullHTML = `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>خطة الحفظ الكاملة بالمراجعة الدورية — راسخ</title>
+<style>
+  ${getEmbeddedFontFaceCSS()}
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Tajawal', sans-serif; background: #fff; color: #000; padding: 20px; direction: rtl; }
+  .sched-title { font-family: 'Amiri', serif; font-size: 20px; color: #b8860b; margin-bottom: 8px; }
+  .sched-info { font-size: 12px; color: #444; margin-bottom: 14px; line-height: 1.9; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: #f0e8d0; color: #000; font-weight: 700; padding: 6px 5px; text-align: right; border: 1px solid #ccc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  td { padding: 5px; border: 1px solid #ddd; vertical-align: top; line-height: 1.6; }
+  tr { page-break-inside: avoid; break-inside: avoid; }
+  thead { display: table-header-group; }
+  tr.rest-row td { background: #f5f5f5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sched-day-num { font-weight: 700; color: #b8860b; font-size: 12px; text-align: center; }
+  .sched-rub-meta { font-size: 9px; color: #555; }
+  .sched-empty { color: #999; font-size: 11px; }
+  .badge-strong { color: #1a6b1a; font-size: 10px; font-weight: 700; }
+  .badge-weak   { color: #c00;    font-size: 10px; font-weight: 700; }
+  .badge-new    { color: #1a4a9a; font-size: 10px; font-weight: 700; }
+  .badge-rasikh { color: #b8860b; font-size: 10px; font-weight: 700; }
+  .sched-hizb-block { display: block; margin-bottom: 5px; }
+  .sched-hizb-header { font-weight: 700; color: #b8860b; font-size: 12px; display: block; margin-bottom: 2px; }
+  .sched-rub { font-family: 'Amiri', serif; font-size: 12px; color: #000; display: block; margin-bottom: 1px; }
+  .sched-rub-sub { margin-right: 12px; }
+  .sched-rub-surah { font-size: 10px; color: #b8860b; margin: 0 3px; }
+  .sched-sec-title { display: block; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 5px; margin: 5px 0 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sched-sec-title:first-child { margin-top: 0; }
+  .sched-sec-primary { color: #1a4a9a; background: #eaf1fb; border: 1px solid #9db8e0; }
+  .sched-sec-repeat  { color: #5b2d91; background: #f1eafb; border: 1px solid #c0a6e0; }
+  .sched-sec-mem { color: #1a6b1a; background: #eaf7ea; border: 1px solid #9fd09f; }
+  @page { size: A4 portrait; margin: 12mm 10mm; }
+  @media print { body { padding: 10px; } }
+</style>
+</head>
+<body>
+  <div class="sched-title">🗺️ خطة الحفظ الكاملة بالمراجعة الدورية (بطريقة التطبيق)</div>
+  <div class="sched-info">
+    تبدأ من ${fmt(rows[0].date)} · تنتهي نحو ${fmt(last.date)} (${rows.length} يوماً تقريباً)<br>
+    دورة من ${state.days} يوم مراجعة${state.restDays ? ' + ' + state.restDays + ' يوم راحة' : ''} · الانتقال التلقائي كل ${dur} ${dur <= 2 ? (dur === 1 ? 'يوم' : 'يومين') : 'أيام'} · الجديد 7 أيام، المتين 3، الضعيف 5، والراسخ مرة في الدورة<br>
+    ${sim.truncated ? '<b style="color:#c00">تنبيه: الخطة أطول من المدى المحسوب (4000 يوم) فتوقفت عنده.</b><br>' : ''}
+    الخطة تقديرية على افتراض أنك تُتم كل يوم دون تأخير أو تأجيل، وتتغير لو غيّرت إعداداتك.
+  </div>
+  <table>
+    <thead><tr><th style="width:34px">#</th><th style="width:96px">التاريخ</th><th>ورد اليوم</th><th style="width:16%">وقت ورد اليوم</th></tr></thead>
+    <tbody>${rowsHTML}</tbody>
+  </table>
+</body>
+</html>`;
+  if (typeof cordova !== 'undefined' && cordova.plugins && cordova.plugins.printer) {
+    cordova.plugins.printer.print(fullHTML, { name: 'خطة-الحفظ-الكاملة-راسخ.pdf' });
+  } else {
+    const win = window.open('', '_blank');
+    if (!win) { alert('يرجى السماح بالنوافذ المنبثقة'); return; }
+    win.document.write(fullHTML);
+    win.document.close();
+    win.focus();
+    setTimeout(() => { win.print(); }, 800);
+  }
+}
+
+// أزرار التحميل في صفحة الجدول: (1) جدول الدورة (2) خطة الحفظ الكاملة (تعمل فقط مع الانتقال التلقائي)
+function scheduleDownloadButtonsHtml() {
+  const ok = mobilePlanAvailable();
+  return `<div class="pdf-btn-wrap" style="display:flex;flex-direction:column;gap:6px;align-items:stretch;">
+    <button class="pdf-btn" id="exportPdfBtn" onclick="exportSchedulePDF()">⬇️ تحميل الجدول</button>
+    <button class="pdf-btn" id="exportMobilePlanBtn" ${ok ? 'onclick="exportMobilePlanPDF()"' : 'disabled style="opacity:.45;cursor:not-allowed;"'}>🗺️ تحميل خطة الحفظ كاملة بالمراجعة الدورية</button>
+    ${ok ? '' : '<div style="font-size:11px;color:var(--text-muted);line-height:1.6;">خطة الحفظ الكاملة تعمل فقط مع الانتقال التلقائي بين الأرباع. فعّله من إعدادات الحفظ لتتمكن من تحميلها.</div>'}
+  </div>`;
+}
+
 function getEmbeddedFontFaceCSS() {
   // يسحب تعريفات @font-face المضمّنة (Amiri / Tajawal) من أنماط الصفحة الحالية
   // لإعادة استخدامها في نافذة التصدير دون تكرار بيانات الخط الضخمة في الكود
@@ -8908,7 +9210,7 @@ function getEmbeddedFontFaceCSS() {
 
 // يصدّر الخطة الكاملة يوماً بيوم حتى ختم حفظ كل الأرباع الـ240 (وليس خطة اليوم فقط)
 function exportFullPlanPDF() {
-  if (!state.fullPlanEnabled) { alert('فعّل الخطة الكاملة للحفظ والمراجعة أولاً.'); return; }
+  if (!state.fullPlanEnabled) { alert('فعّل خطة الحفظ إلى الختم (بمسارين) أولاً.'); return; }
 
   const sim = fullPlanSimulateComplete();
   const today = new Date();
@@ -8954,7 +9256,7 @@ function exportFullPlanPDF() {
 <html dir="rtl" lang="ar">
 <head>
 <meta charset="UTF-8">
-<title>الخطة الكاملة للحفظ والمراجعة — راسخ</title>
+<title>خطة الحفظ إلى الختم (بمسارين) — راسخ</title>
 <style>
   ${fontFaceCSS}
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -8975,7 +9277,7 @@ function exportFullPlanPDF() {
 </style>
 </head>
 <body>
-  <div class="sched-title">🗺️ الخطة الكاملة للحفظ والمراجعة حتى الختم</div>
+  <div class="sched-title">🗺️ خطة الحفظ إلى الختم (بمسارين)</div>
   <div class="plan-date">📅 تاريخ الإصدار: ${dateStr}</div>
   <div class="sched-info">
     ${state.memorized.length} / 240 ربع محفوظ الآن — حفظ الربع الجديد يستغرق ${state.fullPlanNewDays || 3} يوم/أيام.<br>
