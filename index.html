@@ -855,10 +855,10 @@ body { padding-bottom: 78px; }
         <div class="home-card-desc">اضبط عدد الأيام والمدة وكيفية المراجعة</div>
       </div>
     </div>
-    <div class="home-card" onclick="showPage('schedule')" tabindex="0" role="button" aria-label="جدول الدورة">
+    <div class="home-card" onclick="showPage('schedule')" tabindex="0" role="button" aria-label="جدول الدورة وخطة الحفظ">
       <div class="home-card-icon">📅</div>
       <div class="home-card-text">
-        <div class="home-card-title">جدول الدورة</div>
+        <div class="home-card-title">جدول الدورة وخطة الحفظ</div>
         <div class="home-card-desc">استعرض واطبع جدول مراجعتك الكاملة</div>
       </div>
     </div>
@@ -910,7 +910,7 @@ body { padding-bottom: 78px; }
   <button class="bn-item" data-nav="home" onclick="showHome()"><span class="bn-ic">🏠</span><span>الرئيسية</span></button>
   <button class="bn-item" data-nav="today" onclick="showPage('today')"><span class="bn-ic">📖</span><span>ورد اليوم</span></button>
   <button class="bn-item" data-nav="quran" onclick="showPage('quran')"><span class="bn-ic">📚</span><span>الأرباع</span></button>
-  <button class="bn-item" data-nav="schedule" onclick="showPage('schedule')"><span class="bn-ic">📅</span><span>الجدول</span></button>
+  <button class="bn-item" data-nav="schedule" onclick="showPage('schedule')"><span class="bn-ic">📅</span><span>الجدول والخطة</span></button>
   <button class="bn-item" data-nav="settings" onclick="showPage('settings')"><span class="bn-ic">⚙️</span><span>الإعدادات</span></button>
   <button class="bn-item" data-nav="fullplan" onclick="showPage('fullplan')"><span class="bn-ic">🗺️</span><span>الخطة البديلة</span></button>
 </nav>
@@ -2840,7 +2840,7 @@ updateBottomNav('home');
 <!-- SCHEDULE PAGE -->
 <div class="back-bar" id="back-schedule" style="display:none;">
   <button class="back-btn" onclick="showHome()">← رجوع</button>
-  <div class="back-bar-title">📅 جدول الدورة</div>
+  <div class="back-bar-title">📅 جدول الدورة وخطة الحفظ</div>
   <div class="back-bar-spacer"></div>
 </div>
 <div class="page" id="page-schedule"></div>
