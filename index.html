@@ -876,6 +876,13 @@ body { padding-bottom: 78px; }
         <div class="home-card-desc">مولّد أسئلة تسميع من محفوظك: اختر النطاق وعدد الأسئلة وصيغتها</div>
       </div>
     </div>
+    <div class="home-card" onclick="showPage('fullplan')" tabindex="0" role="button" aria-label="خطة الحفظ إلى الختم (بمسارين)">
+      <div class="home-card-icon">🗺️</div>
+      <div class="home-card-text">
+        <div class="home-card-title">خطة الحفظ إلى الختم (بمسارين)</div>
+        <div class="home-card-desc">مسار مستقل لحفظ القرآن كاملاً مع تنظيم المراجعة</div>
+      </div>
+    </div>
     <div class="home-card" onclick="showPage('practical')" tabindex="0" role="button" aria-label="نصائح عملية">
       <div class="home-card-icon">🛠️</div>
       <div class="home-card-text">
@@ -8631,6 +8638,16 @@ function maybeShowTasmeeMuteNotice() {
   } catch (e) {}
 }
 
+// يرقّم إدخالات السجل التي يضيفها التطبيق، ليعرف زر «خروج» كم خطوة يرجع حتى أول إدخال ثم يخرج فعلاً
+(function () {
+  var _origPush = history.pushState.bind(history);
+  history.pushState = function (st, t, u) {
+    var cur = (history.state && history.state.__i) || 0;
+    var ns = Object.assign({}, (st && typeof st === 'object') ? st : { v: st }, { __i: cur + 1 });
+    return _origPush(ns, t, u);
+  };
+})();
+
 // Intercept the hardware / browser back button
 window.addEventListener('popstate', function(e) {
   if (_ignoringPopstate) return;
@@ -10520,11 +10537,24 @@ function doCloseExitModal() {
   document.getElementById('exit-modal').style.display = 'none';
 }
 function doConfirmExit() {
-  // في المتصفح: أغلق التبويب إن أمكن، وإلا انتقل لصفحة فارغة
+  // 1) حاول إغلاق النافذة (يعمل حين يسمح المتصفح)
   try { window.close(); } catch(e) {}
+  // 2) وإلا ارجع إلى أول إدخال في السجل ثم اخرج منه بضغطة رجوع (هكذا يخرج التطبيق المثبّت كالتطبيقات الأخرى)
   setTimeout(function() {
+    var idx = (history.state && history.state.__i) || 0;
+    try { _ignoringPopstate = true; } catch(e) {}
+    if (idx > 0) {
+      history.go(-idx);
+      setTimeout(function() { history.back(); }, 250);
+    } else {
+      history.back();
+    }
+  }, 200);
+  // 3) آخر حل إن بقي التطبيق ظاهراً (متصفح عادي لا يسمح بالإغلاق)
+  setTimeout(function() {
+    try { _ignoringPopstate = false; } catch(e) {}
     window.location.replace('about:blank');
-  }, 300);
+  }, 2500);
 }
 // أسماء قديمة للتوافق
 function showExitDialog() { doShowExitModal(); }
