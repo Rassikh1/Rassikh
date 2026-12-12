@@ -1246,7 +1246,7 @@
       </div>
       <div class="number-input">
         <button class="num-btn" onclick="changeFullPlanRasikhDays(-1)">−</button>
-        <div class="num-val" id="fullplan-rasikh-val">15</div>
+        <input type="number" inputmode="numeric" min="7" max="30" class="num-val" id="fullplan-rasikh-val" value="15" style="width:52px;background:transparent;border:none;border-bottom:1px solid var(--border);font-family:inherit;outline:none;padding:2px 0;-moz-appearance:textfield;" onchange="setFullPlanRasikhDaysTyped(this.value)" onkeydown="if(event.key==='Enter'){this.blur();}">
         <button class="num-btn" onclick="changeFullPlanRasikhDays(1)">+</button>
       </div>
     </div>
@@ -6491,7 +6491,7 @@ function renderFullPlanSettings() {
   const note = document.getElementById('fullplan-rasikh-note');
   if (note) note.textContent = fpRasikhCycleText();
   const rv = document.getElementById('fullplan-rasikh-val');
-  if (rv) rv.textContent = fpRasikhCycle();
+  if (rv && document.activeElement !== rv) rv.value = fpRasikhCycle();
   [[bF, !isRev], [bR, isRev]].forEach(function (pair) {
     const b = pair[0]; if (!b) return;
     b.style.background = pair[1] ? 'var(--gold)' : '';
@@ -7009,6 +7009,19 @@ function fpRasikhCycle() {
   return (v >= 7 && v <= 30) ? v : 15;
 }
 function fpRasikhCycleText() { return 'كل ' + fpRasikhCycle() + ' يوماً'; }
+function setFullPlanRasikhDaysTyped(raw) {
+  let v = parseInt(raw, 10);
+  if (isNaN(v)) v = fpRasikhCycle();
+  v = Math.max(7, Math.min(30, v));
+  const rv = document.getElementById('fullplan-rasikh-val');
+  if (rv) rv.value = v;
+  if (v === fpRasikhCycle()) return;
+  state.fullPlanRasikhDays = v;
+  state.fullPlanRasikhCur = { start: null, ptr: -1 };
+  saveState();
+  renderFullPlanSettings();
+  renderFullPlan();
+}
 function changeFullPlanRasikhDays(delta) {
   const nv = Math.max(7, Math.min(30, fpRasikhCycle() + delta));
   if (nv === fpRasikhCycle()) return;
