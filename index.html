@@ -839,6 +839,13 @@
         <div class="home-card-desc">سجّل ما حفظته وتابع تقدمك</div>
       </div>
     </div>
+    <div class="home-card" onclick="showPage('schedule')" tabindex="0" role="button" aria-label="جدول الدورة وخطة الحفظ">
+      <div class="home-card-icon">📅</div>
+      <div class="home-card-text">
+        <div class="home-card-title">جدول الدورة وخطة الحفظ</div>
+        <div class="home-card-desc">استعرض واطبع جدول مراجعتك الكاملة</div>
+      </div>
+    </div>
     <div class="home-card" onclick="showPage('settings')" tabindex="0" role="button" aria-label="الإعدادات">
       <div class="home-card-icon">⚙️</div>
       <div class="home-card-text">
@@ -846,11 +853,11 @@
         <div class="home-card-desc">اضبط عدد الأيام والمدة وكيفية المراجعة</div>
       </div>
     </div>
-    <div class="home-card" onclick="showPage('schedule')" tabindex="0" role="button" aria-label="جدول الدورة وخطة الحفظ">
-      <div class="home-card-icon">📅</div>
+    <div class="home-card" onclick="showPage('backup')" tabindex="0" role="button" aria-label="احتفظ بنسخة عن بياناتك واعداداتك">
+      <div class="home-card-icon">💾</div>
       <div class="home-card-text">
-        <div class="home-card-title">جدول الدورة وخطة الحفظ</div>
-        <div class="home-card-desc">استعرض واطبع جدول مراجعتك الكاملة</div>
+        <div class="home-card-title">احتفظ بنسخة عن بياناتك واعداداتك</div>
+        <div class="home-card-desc">صدّر نسخة كاملة أو استرجع نسخة سابقة</div>
       </div>
     </div>
     <div class="home-card" onclick="showPage('tasmee')" tabindex="0" role="button" aria-label="تسميع">
@@ -946,6 +953,59 @@
       جعلك الله في رعايته وحفظه<br>
       القرآن شافع مشفع وماحل صادق<br>
       الهدف من حفظ كلام الله هو العمل به<br>فاجعله مرجعك في كل حياتك
+    </div>
+  </div>
+</div>
+
+<!-- BACKUP PAGE -->
+<div class="back-bar" id="back-backup" style="display:none;">
+  <button class="back-btn" onclick="showHome()">← رجوع</button>
+  <div class="back-bar-title">💾 نسخة بياناتك</div>
+  <div class="back-bar-spacer"></div>
+</div>
+<div class="page" id="page-backup">
+  <div class="quran-header">
+    <h2>💾 احتفظ بنسخة عن بياناتك واعداداتك</h2>
+  </div>
+  <div style="padding:0 16px 24px;">
+    <div class="settings-section" style="margin-bottom:16px;">
+      <h3>ماذا تحفظ النسخة؟</h3>
+      <div class="setting-desc" style="line-height:2;">
+        تحفظ النسخة <strong>كل بياناتك كما هي الآن</strong> في ملف واحد على جهازك:
+        <ul style="margin:8px 18px 0;padding:0;line-height:2.1;">
+          <li>الأرباع التي حفظتها، ومستوى كل ربع (جديد، متين، ضعيف، راسخ).</li>
+          <li>مكانك في دورة المراجعة: اليوم الحالي، وما أتممته، وما أُجّل.</li>
+          <li>الربع الذي تحفظه الآن وطريقة الانتقال إلى الربع التالي ومدته.</li>
+          <li>إعداداتك كلها: أيام الدورة وأيام الراحة، والمصحف المختار، وأوراد التلاوة والسنن، والمظهر.</li>
+          <li>خطة الحفظ إلى الختم بمساريها: اتجاهها وتقدّمها وإعداداتها.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="settings-section" style="margin-bottom:16px;">
+      <h3>⬇️ تصدير نسخة</h3>
+      <button class="save-btn" style="width:100%;margin:0 0 10px;" onclick="exportBackup()">⬇️ تصدير نسخة احتياطية</button>
+      <div class="setting-desc" style="line-height:2;">
+        ينزّل ملفاً باسم «راسخ-نسخة-احتياطية-التاريخ.json» فيه حالة تطبيقك الآن. لا يغيّر شيئاً في بياناتك، فاضغطه متى شئت. احفظ الملف في مكان آمن (تخزين الهاتف أو بريدك أو سحابتك)، فهو ما ينقذك إن حذفت البيانات أو غيّرت الهاتف أو مسحت بيانات المتصفح.
+      </div>
+    </div>
+
+    <div class="settings-section" style="margin-bottom:16px;">
+      <h3>⬆️ استيراد نسخة</h3>
+      <button class="save-btn" style="width:100%;margin:0 0 10px;background:transparent;border:2px solid var(--gold);color:var(--gold);" onclick="document.getElementById('import-file-input-2').click()">⬆️ استيراد نسخة احتياطية</button>
+      <input type="file" id="import-file-input-2" accept="application/json,.json" style="display:none;" onchange="importBackup(event)">
+      <div class="setting-desc" style="line-height:2;">
+        اختر ملف نسخة سبق أن صدّرته، فتعود بياناتك وإعداداتك كما كانت لحظة التصدير. يسألك التطبيق أولاً للتأكيد، لأن ما في الملف <strong>يحلّ محل</strong> بياناتك الحالية. ويصلح لنقل تقدمك إلى هاتف جديد أيضاً.
+      </div>
+    </div>
+
+    <div class="settings-section" style="margin-bottom:16px;">
+      <h3>💡 نصائح</h3>
+      <div class="setting-desc" style="line-height:2.1;">
+        • صدّر نسخة <strong>كل أسبوع</strong>، وقبل تغيير الهاتف، وقبل أي تغيير كبير في الإعدادات.<br>
+        • أبقِ أكثر من نسخة بتواريخ مختلفة، فالأحدث ليست دائماً الأسلم.<br>
+        • بياناتك محفوظة على جهازك في المتصفح، فمسح بيانات المتصفح يمسحها. والنسخة وحدها ما يحميك من ذلك.
+      </div>
     </div>
   </div>
 </div>
