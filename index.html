@@ -874,10 +874,10 @@
         <div class="home-card-desc">مولّد أسئلة تسميع من محفوظك: اختر النطاق وعدد الأسئلة وصيغتها</div>
       </div>
     </div>
-    <div class="home-card" onclick="showPage('fullplan')" tabindex="0" role="button" aria-label="خطة الحفظ إلى الختم (بمسارين)">
+    <div class="home-card" onclick="showPage('fullplan')" tabindex="0" role="button" aria-label="خطة بديلة للحفظ إلى الختم (بمسارين)">
       <div class="home-card-icon">🗺️</div>
       <div class="home-card-text">
-        <div class="home-card-title">خطة الحفظ إلى الختم (بمسارين)</div>
+        <div class="home-card-title">خطة بديلة للحفظ إلى الختم (بمسارين)</div>
         <div class="home-card-desc">مسار مستقل لحفظ القرآن كاملاً مع تنظيم المراجعة</div>
       </div>
     </div>
@@ -1086,7 +1086,7 @@
         <div class="guide-step">
           <div class="guide-step-num">٨</div>
           <div class="guide-step-text">
-            إن كنت تريد خطة كاملة للمراجعة والحفظ يوماً بيوم حتى الختم قابلة للطباعة مع تقدير تلقائي لعدد الأيام المتبقية وتاريخ الختم، فيوجد ذلك تحت قسم <strong>خطة الحفظ إلى الختم (بمسارين)</strong>. القسم مختلف قليلاً عن مبدأ التطبيق، ويمكنك الاطلاع على تفاصيله هناك.
+            إن كنت تريد خطة كاملة للمراجعة والحفظ يوماً بيوم حتى الختم قابلة للطباعة مع تقدير تلقائي لعدد الأيام المتبقية وتاريخ الختم، فيوجد ذلك تحت قسم <strong>خطة بديلة للحفظ إلى الختم (بمسارين)</strong>. القسم مختلف قليلاً عن مبدأ التطبيق، ويمكنك الاطلاع على تفاصيله هناك.
           </div>
         </div>
         <div class="guide-step">
@@ -1263,18 +1263,18 @@
 </div>
 <div class="page" id="page-fullplan">
   <div class="quran-header">
-    <h2>🗺️ خطة الحفظ إلى الختم (بمسارين)</h2>
+    <h2>🗺️ خطة بديلة للحفظ إلى الختم (بمسارين)</h2>
   </div>
   <div class="settings-section" style="margin-bottom:16px;">
     <div class="setting-desc" style="margin-bottom:14px;line-height:1.9;">
       خطة مستقلة عن دورة الأرباع — تضعك على مسار واضح لحفظ القرآن كاملاً مع مراجعة تلقائية:<br>
       <strong>الجديد:</strong> 7 أيام متتالية • <strong>الراسخ:</strong> <span id="fullplan-rasikh-note">كل 15 يوماً</span> بترتيب المصحف<br>
-      وما لم يُحفظ بعد يُوضع له تلقائياً بالترتيب، بعدد الأيام الذي تحدده أدناه لكل ربع، ثم يُراجَع 7 أيام متتالية، ثم ينتقل إلى الراسخ.<br>
+      وما لم يُحفظ بعد يُوضع له برنامج تلقائياً بالترتيب، بعدد الأيام الذي تحدده أدناه لكل ربع، ثم يُراجَع 7 أيام متتالية، ثم ينتقل إلى الراسخ.<br>
       واضغط "⬇️ تحميل الخطة" أدناه لتنزيل <strong>الخطة يوماً بيوم حتى ختم الحفظ كله</strong>، لا خطة اليوم فقط.
     </div>
     <div class="setting-row" style="gap:10px;">
       <div style="flex:1;min-width:0;">
-        <div class="setting-label">تفعيل خطة الحفظ إلى الختم (بمسارين)</div>
+        <div class="setting-label">تفعيل خطة بديلة للحفظ إلى الختم (بمسارين)</div>
       </div>
       <button id="fullplan-toggle-btn" onclick="toggleFullPlan()" style="flex-shrink:0;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;border:1px solid var(--border);background:var(--border);color:var(--text);font-family:inherit;cursor:pointer;white-space:nowrap;"><span id="fullplan-toggle-st" style="font-size:11px;opacity:.9;">غير مفعلة •</span><span id="fullplan-toggle-act" style="font-size:16px;">تفعيل</span></button>
     </div>
@@ -6612,9 +6612,9 @@ function toggleFullPlan() {
   if (state.fullPlanEnabled) {
     if (!state.fullPlanDay) state.fullPlanDay = 1;
     fullPlanEnsureCurrentQuarter();
-    showToast('🗺️ تم تفعيل خطة الحفظ إلى الختم (بمسارين)');
+    showToast('🗺️ تم تفعيل خطة بديلة للحفظ إلى الختم (بمسارين)');
   } else {
-    showToast('تم إيقاف خطة الحفظ إلى الختم (بمسارين)');
+    showToast('تم إيقاف خطة بديلة للحفظ إلى الختم (بمسارين)');
   }
   saveState();
   renderFullPlanSettings();
@@ -7237,7 +7237,7 @@ function renderFullPlan() {
   if (!container) return;
 
   if (!state.fullPlanEnabled) {
-    container.innerHTML = `<div class="quran-guide-card"><div class="quran-guide-row"><span>خطة الحفظ إلى الختم (بمسارين) غير مفعّلة بعد. فعّلها من الزر أعلاه.</span></div></div>`;
+    container.innerHTML = `<div class="quran-guide-card"><div class="quran-guide-row"><span>خطة بديلة للحفظ إلى الختم (بمسارين) غير مفعّلة بعد. فعّلها من الزر أعلاه.</span></div></div>`;
     return;
   }
 
@@ -9321,7 +9321,7 @@ function getEmbeddedFontFaceCSS() {
 
 // يصدّر الخطة الكاملة يوماً بيوم حتى ختم حفظ كل الأرباع الـ240 (وليس خطة اليوم فقط)
 function exportFullPlanPDF() {
-  if (!state.fullPlanEnabled) { alert('فعّل خطة الحفظ إلى الختم (بمسارين) أولاً.'); return; }
+  if (!state.fullPlanEnabled) { alert('فعّل خطة بديلة للحفظ إلى الختم (بمسارين) أولاً.'); return; }
 
   const sim = fullPlanSimulateComplete();
   const today = new Date();
@@ -9367,7 +9367,7 @@ function exportFullPlanPDF() {
 <html dir="rtl" lang="ar">
 <head>
 <meta charset="UTF-8">
-<title>خطة الحفظ إلى الختم (بمسارين) — راسخ</title>
+<title>خطة بديلة للحفظ إلى الختم (بمسارين) — راسخ</title>
 <style>
   ${fontFaceCSS}
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -9388,7 +9388,7 @@ function exportFullPlanPDF() {
 </style>
 </head>
 <body>
-  <div class="sched-title">🗺️ خطة الحفظ إلى الختم (بمسارين)</div>
+  <div class="sched-title">🗺️ خطة بديلة للحفظ إلى الختم (بمسارين)</div>
   <div class="plan-date">📅 تاريخ الإصدار: ${dateStr}</div>
   <div class="sched-info">
     ${state.memorized.length} / 240 ربع محفوظ الآن — حفظ الربع الجديد يستغرق ${state.fullPlanNewDays || 3} يوم/أيام.<br>
