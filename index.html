@@ -1223,12 +1223,11 @@
       وما لم يُحفظ بعد يُوضع له تلقائياً بالترتيب، بعدد الأيام الذي تحدده أدناه لكل ربع، ثم يُراجَع 7 أيام متتالية، ثم ينتقل إلى الراسخ.<br>
       واضغط "⬇️ تحميل الخطة" أدناه لتنزيل <strong>الخطة يوماً بيوم حتى ختم الحفظ كله</strong>، لا خطة اليوم فقط.
     </div>
-    <div class="setting-row">
-      <div>
+    <div class="setting-row" style="gap:10px;">
+      <div style="flex:1;min-width:0;">
         <div class="setting-label">تفعيل خطة الحفظ إلى الختم (بمسارين)</div>
-        <div class="setting-desc" id="fullplan-status-text">غير مفعّلة</div>
       </div>
-      <button id="fullplan-toggle-btn" class="num-btn" style="width:auto;padding:10px 18px;border-radius:12px;" onclick="toggleFullPlan()">🗺️ تفعيل</button>
+      <button id="fullplan-toggle-btn" onclick="toggleFullPlan()" style="flex-shrink:0;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;border:1px solid var(--border);background:var(--border);color:var(--text);font-family:inherit;cursor:pointer;white-space:nowrap;"><span id="fullplan-toggle-st" style="font-size:11px;opacity:.9;">غير مفعلة •</span><span id="fullplan-toggle-act" style="font-size:16px;">تفعيل</span></button>
     </div>
     <div class="setting-row" id="fullplan-dir-row" style="flex-wrap:wrap;gap:10px;">
       <div style="flex:1 1 100%;">
@@ -1240,14 +1239,15 @@
         <button id="fullplan-dir-reverse" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanDirection('reverse')">من الناس إلى البقرة</button>
       </div>
     </div>
-    <div class="setting-row" id="fullplan-rasikh-row" style="flex-wrap:wrap;gap:10px;">
-      <div style="flex:1 1 100%;">
+    <div class="setting-row" id="fullplan-rasikh-row">
+      <div>
         <div class="setting-label">مراجعة الراسخ</div>
-        <div class="setting-desc">كل كم تمرّ على محفوظك الراسخ كله؟</div>
+        <div class="setting-desc">كل كم يوماً تمرّ على محفوظك الراسخ كله؟ (من 7 إلى 30)</div>
       </div>
-      <div style="display:flex;gap:8px;flex:1 1 100%;">
-        <button id="fullplan-rasikh-15" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanRasikhDays(15)">كل 15 يوماً</button>
-        <button id="fullplan-rasikh-30" class="num-btn" style="flex:1;width:auto;padding:10px 8px;border-radius:12px;font-size:13px;" onclick="setFullPlanRasikhDays(30)">كل شهر</button>
+      <div class="number-input">
+        <button class="num-btn" onclick="changeFullPlanRasikhDays(-1)">−</button>
+        <div class="num-val" id="fullplan-rasikh-val">15</div>
+        <button class="num-btn" onclick="changeFullPlanRasikhDays(1)">+</button>
       </div>
     </div>
     <div class="setting-row" id="fullplan-days-row">
@@ -6483,7 +6483,6 @@ function renderMemQuarterList() {
 function renderFullPlanSettings() {
   const btn = document.getElementById('fullplan-toggle-btn');
   if (!btn) return;
-  const statusText = document.getElementById('fullplan-status-text');
   const daysRow = document.getElementById('fullplan-days-row');
   document.getElementById('fullplan-days-val').textContent = state.fullPlanNewDays || 3;
   const isRev = state.fullPlanDirection === 'reverse';
@@ -6491,10 +6490,9 @@ function renderFullPlanSettings() {
   const bR = document.getElementById('fullplan-dir-reverse');
   const note = document.getElementById('fullplan-rasikh-note');
   if (note) note.textContent = fpRasikhCycleText();
-  const b15 = document.getElementById('fullplan-rasikh-15');
-  const b30 = document.getElementById('fullplan-rasikh-30');
-  const is30 = fpRasikhCycle() === 30;
-  [[bF, !isRev], [bR, isRev], [b15, !is30], [b30, is30]].forEach(function (pair) {
+  const rv = document.getElementById('fullplan-rasikh-val');
+  if (rv) rv.textContent = fpRasikhCycle();
+  [[bF, !isRev], [bR, isRev]].forEach(function (pair) {
     const b = pair[0]; if (!b) return;
     b.style.background = pair[1] ? 'var(--gold)' : '';
     b.style.color = pair[1] ? '#1a1a1a' : '';
@@ -6504,15 +6502,13 @@ function renderFullPlanSettings() {
   if (dd) dd.textContent = isRev
     ? 'تُحفظ السور من الناس إلى البقرة، وداخل كل سورة بالترتيب الطبيعي لآياتها، ويبدأ كل ورد من أول السورة.'
     : 'يُحفظ المصحف بترتيبه من الفاتحة إلى الناس.';
-  if (state.fullPlanEnabled) {
-    btn.textContent = '🛑 إيقاف';
-    statusText.textContent = 'مفعّلة';
-    daysRow.style.display = '';
-  } else {
-    btn.textContent = '🗺️ تفعيل';
-    statusText.textContent = 'غير مفعّلة';
-    daysRow.style.display = '';
-  }
+  const on = !!state.fullPlanEnabled;
+  document.getElementById('fullplan-toggle-st').textContent = on ? 'مفعلة ✓' : 'غير مفعلة •';
+  document.getElementById('fullplan-toggle-act').textContent = on ? 'إيقاف' : 'تفعيل';
+  btn.style.background = on ? '#2e9e5b' : 'var(--border)';
+  btn.style.borderColor = on ? '#2e9e5b' : 'var(--border)';
+  btn.style.color = on ? '#fff' : 'var(--text)';
+  daysRow.style.display = '';
 }
 
 function toggleFullPlan() {
@@ -7008,16 +7004,19 @@ function fpItemText(it) {
 // cur = { start: أول يوم في الدورة, ptr: آخر موضع روجع فيها } — كل يوم يأخذ نصيبه مما بعد ptr،
 // فلا يرجع إلى الخلف ولا يتكرر شيء داخل الدورة، وما دخل خلف الموضع يُراجَع أول الدورة التالية
 // ============================================================
-function fpRasikhCycle() { return state.fullPlanRasikhDays === 30 ? 30 : 15; }
-function fpRasikhCycleText() { return fpRasikhCycle() === 30 ? 'كل شهر' : 'كل 15 يوماً'; }
-function setFullPlanRasikhDays(days) {
-  if (fpRasikhCycle() === days) return;
-  state.fullPlanRasikhDays = days;
+function fpRasikhCycle() {
+  const v = parseInt(state.fullPlanRasikhDays, 10);
+  return (v >= 7 && v <= 30) ? v : 15;
+}
+function fpRasikhCycleText() { return 'كل ' + fpRasikhCycle() + ' يوماً'; }
+function changeFullPlanRasikhDays(delta) {
+  const nv = Math.max(7, Math.min(30, fpRasikhCycle() + delta));
+  if (nv === fpRasikhCycle()) return;
+  state.fullPlanRasikhDays = nv;
   state.fullPlanRasikhCur = { start: null, ptr: -1 };   // تبدأ دورة جديدة من اليوم
   saveState();
   renderFullPlanSettings();
   renderFullPlan();
-  showToast('الراسخ الآن يُراجَع ' + fpRasikhCycleText());
 }
 function fpStateRasikhCur() { return state.fullPlanRasikhCur || (state.fullPlanRasikhCur = { start: null, ptr: -1 }); }
 function fpRasikhToday(cur, ids, day) {
@@ -8610,16 +8609,6 @@ function maybeShowTasmeeMuteNotice() {
     }
   } catch (e) {}
 }
-
-// يرقّم إدخالات السجل التي يضيفها التطبيق، ليعرف زر «خروج» كم خطوة يرجع حتى أول إدخال ثم يخرج فعلاً
-(function () {
-  var _origPush = history.pushState.bind(history);
-  history.pushState = function (st, t, u) {
-    var cur = (history.state && history.state.__i) || 0;
-    var ns = Object.assign({}, (st && typeof st === 'object') ? st : { v: st }, { __i: cur + 1 });
-    return _origPush(ns, t, u);
-  };
-})();
 
 // Intercept the hardware / browser back button
 window.addEventListener('popstate', function(e) {
@@ -10510,22 +10499,11 @@ function doCloseExitModal() {
   document.getElementById('exit-modal').style.display = 'none';
 }
 function doConfirmExit() {
-  // يتصرف كزر رجوع الهاتف: يرجع إلى أول إدخال في السجل ثم يخرج منه (فيخرج التطبيق المثبّت كغيره من التطبيقات)
-  var idx = (history.state && history.state.__i) || 0;
-  try { _ignoringPopstate = true; } catch(e) {}
-  if (idx > 0) {
-    history.go(-idx);
-    setTimeout(function() { history.back(); }, 250);
-  } else {
-    history.back();
-  }
-  // محاولة إغلاق النافذة (تنجح حيث يسمح المتصفح)
-  setTimeout(function() { try { window.close(); } catch(e) {} }, 700);
-  // آخر حل إن بقي التطبيق ظاهراً (متصفح عادي لا يسمح بالإغلاق)
+  // في المتصفح: أغلق التبويب إن أمكن، وإلا انتقل لصفحة فارغة
+  try { window.close(); } catch(e) {}
   setTimeout(function() {
-    try { _ignoringPopstate = false; } catch(e) {}
     window.location.replace('about:blank');
-  }, 2500);
+  }, 300);
 }
 // أسماء قديمة للتوافق
 function showExitDialog() { doShowExitModal(); }
