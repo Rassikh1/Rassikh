@@ -7815,6 +7815,7 @@ function renderQuizList() {
             <span style="color:var(--text-muted);font-size:13px;">الصفحة</span>
             <span style="font-weight:700;">${meta ? mushafPage(meta) : '—'}</span>
           </div>
+          ${meta ? `<div class="wird-page-link" style="margin-top:8px;"><a class="quran-link" href="${mushafUrl(meta)}" onclick="openExternal(this.href);return false;">📖 انتقل لصفحة بداية الربع (بالانترنت)</a></div>` : ''}
         </div>
       </div>`;
   }).join('');
