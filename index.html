@@ -801,11 +801,12 @@
 
   <!-- كيف يعمل التطبيق (دائماً الأولى) ثم ورد اليوم، وتحتهما «احفظ الآن» -->
   <div class="home-cards" style="margin-bottom:8px;">
-    <div class="home-card" onclick="showPage('guide')" tabindex="0" role="button" aria-label="كيف يعمل التطبيق" style="padding:10px 16px;gap:14px;">
+    <div class="home-card" id="home-guide-card" onclick="showPage('guide')" tabindex="0" role="button" aria-label="كيف يعمل التطبيق" style="padding:10px 16px;gap:14px;">
       <div class="home-card-icon" style="font-size:24px;">💡</div>
       <div class="home-card-text">
         <div class="home-card-title">كيف يعمل التطبيق؟</div>
       </div>
+      <button id="guide-pos-btn" onclick="event.stopPropagation();toggleGuideBottom()" aria-label="نقل الزر" style="border:1px solid rgba(201,162,39,0.4);border-radius:10px;background:transparent;color:var(--gold);font-family:inherit;font-size:12px;padding:6px 10px;cursor:pointer;white-space:nowrap;">⬇️ نقل للأسفل</button>
     </div>
     <div class="home-card home-card-today" onclick="showPage('today')" tabindex="0" role="button" aria-label="ورد اليوم">
       <div class="home-card-icon">📖</div>
@@ -889,7 +890,7 @@
       </div>
     </div>
     <!-- زر الخروج -->
-    <div style="text-align:center; margin-top: 8px; padding-bottom: 12px;">
+    <div id="home-exit-wrap" style="text-align:center; margin-top: 8px; padding-bottom: 12px;">
       <button onclick="doShowExitModal()" style="
         background: transparent;
         border: 1px solid rgba(201,162,39,0.25);
@@ -1484,6 +1485,10 @@
       <input type="file" id="import-file-input" accept="application/json,.json" style="display:none;" onchange="importBackup(event)">
     </div>
     <button class="delete-btn" onclick="resetAll()">🗑️ حذف جميع البيانات</button>
+    <div id="undo-reset-inline" style="display:none;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border:1px solid var(--gold);border-radius:12px;">
+      <span style="flex:1;font-size:13px;color:var(--text);">تم حذف البيانات <span id="undo-reset-inline-left" style="color:var(--text-muted);font-size:12px;"></span></span>
+      <button onclick="undoResetAll()" style="border:none;border-radius:10px;background:var(--gold);color:#000;font-family:inherit;font-weight:700;font-size:14px;padding:8px 14px;cursor:pointer;">↩️ تراجع</button>
+    </div>
   </div>
 </div>
 
@@ -2920,6 +2925,26 @@ function setMushaf(m) {
   renderAll();
   showToast(m === 'tahajod' ? '📖 تم اختيار مصحف التهجد' : '📖 تم اختيار مصحف التجويد');
 }
+function applyGuidePos() {
+  var c = document.getElementById('home-guide-card'), ex = document.getElementById('home-exit-wrap');
+  if (c && ex) {
+    if (state.guideBottom) { if (c.nextElementSibling !== ex) ex.parentNode.insertBefore(c, ex); }
+    else {
+      var top = document.querySelector('#home-screen .home-cards');
+      if (top && top.firstElementChild !== c) top.insertBefore(c, top.firstElementChild);
+    }
+  }
+  var b = document.getElementById('guide-pos-btn');
+  if (b) {
+    b.textContent = state.guideBottom ? '⬆️ نقل للأعلى' : '⬇️ نقل للأسفل';
+  }
+}
+function toggleGuideBottom() {
+  state.guideBottom = !state.guideBottom;
+  saveState();
+  applyGuidePos();
+  showToast(state.guideBottom ? 'نُقل الزر إلى آخر الشاشة الرئيسية' : 'أُعيد الزر إلى أعلى الشاشة الرئيسية');
+}
 function toggleHideTilawaOff() {
   state.hideTilawaOff = !state.hideTilawaOff;
   saveState();
@@ -3469,6 +3494,7 @@ let state = {
   fullPlanWeakSince: {},       // n -> fullPlanDay الذي بدأ فيه الربع "ضعيفاً" (لترقيته تلقائياً إلى متين بعد مدة)
   fullPlanAutoStrong: {},      // n -> fullPlanDay الذي أصبح فيه الربع "متين" تلقائياً (لحساب شهر قبل ترقيته إلى راسخ)
   itemsDoneToday: {},         // n -> true لكل ربع ضغط المستخدم "تم" عليه اليوم (لتمييز المُنجز عن المتبقي)
+  guideBottom: false,         // نقل زر «كيف يعمل التطبيق» إلى آخر الشاشة الرئيسية
   hideTilawaOff: false,       // إخفاء بطاقة ورد التلاوة من ورد اليوم حين يكون غير مفعّل
   tilawaOn: false,            // ورد التلاوة (حزب نظراً يومياً) مفعّل؟
   tilawaAmount: 1,            // عدد الأحزاب اليومية (1-4)
@@ -5340,38 +5366,61 @@ function importBackup(event) {
 }
 
 // ===== تراجع قصير بعد «حذف جميع البيانات» (60 ثانية) =====
-var UNDO_RESET_MS = 60000, _undoResetTimer = null, _undoResetTick = null;
-function hideUndoResetBanner() {
-  var b = document.getElementById('undo-reset-banner'); if (b) b.remove();
-  if (_undoResetTimer) { clearTimeout(_undoResetTimer); _undoResetTimer = null; }
+// شريط التراجع يمكن إخفاؤه (يبقى التراجع متاحاً أسفل زر الحذف في الإعدادات) وبعد انتهاء المدة لا تراجع
+var UNDO_RESET_MS = 60000, _undoResetEnd = 0, _undoResetTick = null;
+function _undoSecsLeft() { return Math.max(0, Math.ceil((_undoResetEnd - Date.now()) / 1000)); }
+function removeUndoResetBanner() { var b = document.getElementById('undo-reset-banner'); if (b) b.remove(); }
+function endUndoReset() {
+  _undoResetEnd = 0;
   if (_undoResetTick) { clearInterval(_undoResetTick); _undoResetTick = null; }
+  removeUndoResetBanner();
+  try { localStorage.removeItem('quran_app_v2_undo'); } catch (e) {}
+  updateUndoResetUI();
 }
-function showUndoResetBanner(remainingMs) {
-  hideUndoResetBanner();
-  var end = Date.now() + remainingMs;
-  var b = document.createElement('div');
-  b.id = 'undo-reset-banner';
-  b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:14px;z-index:99999;display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--gold);border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5);direction:rtl;font-family:inherit;';
-  b.innerHTML = '<span style="flex:1;font-size:14px;color:var(--text);">تم حذف البيانات <span id="undo-reset-left" style="color:var(--text-muted);font-size:12px;"></span></span>' +
-    '<button onclick="undoResetAll()" style="border:none;border-radius:10px;background:var(--gold);color:#000;font-family:inherit;font-weight:700;font-size:15px;padding:8px 16px;cursor:pointer;">↩️ تراجع</button>';
-  document.body.appendChild(b);
-  var upd = function () { var l = document.getElementById('undo-reset-left'); if (l) l.textContent = '(' + Math.max(0, Math.ceil((end - Date.now()) / 1000)) + ' ث)'; };
-  upd(); _undoResetTick = setInterval(upd, 1000);
-  _undoResetTimer = setTimeout(function () {
-    hideUndoResetBanner();
-    try { localStorage.removeItem('quran_app_v2_undo'); } catch (e) {}
-  }, remainingMs);
+function hideUndoResetBanner() {
+  removeUndoResetBanner();
+  try {
+    var o = JSON.parse(localStorage.getItem('quran_app_v2_undo') || 'null');
+    if (o) { o.h = true; localStorage.setItem('quran_app_v2_undo', JSON.stringify(o)); }
+  } catch (e) {}
+  showToast('أُخفي الشريط، ويبقى التراجع أسفل زر الحذف في الإعدادات');
+}
+function updateUndoResetUI() {
+  var left = _undoResetEnd ? _undoSecsLeft() : 0;
+  var l = document.getElementById('undo-reset-left'); if (l) l.textContent = '(' + left + ' ث)';
+  var inl = document.getElementById('undo-reset-inline');
+  if (inl) {
+    inl.style.display = left > 0 ? 'flex' : 'none';
+    var t = document.getElementById('undo-reset-inline-left'); if (t) t.textContent = '(' + left + ' ث)';
+  }
+}
+function startUndoReset(remainingMs, showBanner) {
+  _undoResetEnd = Date.now() + remainingMs;
+  if (_undoResetTick) clearInterval(_undoResetTick);
+  removeUndoResetBanner();
+  if (showBanner) {
+    var b = document.createElement('div');
+    b.id = 'undo-reset-banner';
+    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:14px;z-index:99999;display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--gold);border-radius:14px;padding:10px 12px;box-shadow:0 8px 30px rgba(0,0,0,.5);direction:rtl;font-family:inherit;';
+    b.innerHTML = '<span style="flex:1;font-size:14px;color:var(--text);">تم حذف البيانات <span id="undo-reset-left" style="color:var(--text-muted);font-size:12px;"></span></span>' +
+      '<button onclick="hideUndoResetBanner()" style="border:1px solid var(--border);border-radius:10px;background:transparent;color:var(--text-muted);font-family:inherit;font-size:13px;padding:8px 12px;cursor:pointer;">إخفاء</button>' +
+      '<button onclick="undoResetAll()" style="border:none;border-radius:10px;background:var(--gold);color:#000;font-family:inherit;font-weight:700;font-size:15px;padding:8px 16px;cursor:pointer;">↩️ تراجع</button>';
+    document.body.appendChild(b);
+  }
+  updateUndoResetUI();
+  _undoResetTick = setInterval(function () {
+    if (_undoResetEnd - Date.now() <= 0) { endUndoReset(); return; }
+    updateUndoResetUI();
+  }, 1000);
 }
 function undoResetAll() {
   try {
     var raw = localStorage.getItem('quran_app_v2_undo');
-    if (!raw) { hideUndoResetBanner(); return; }
-    var o = JSON.parse(raw);
-    if (!o || !o.d || Date.now() - o.t > UNDO_RESET_MS) { hideUndoResetBanner(); localStorage.removeItem('quran_app_v2_undo'); return; }
+    var o = raw ? JSON.parse(raw) : null;
+    if (!o || !o.d || Date.now() - o.t > UNDO_RESET_MS) { endUndoReset(); showToast('انتهت مدة التراجع'); return; }
     state = { ...state, ...JSON.parse(o.d) };
-    localStorage.removeItem('quran_app_v2_undo');
+    endUndoReset();
     saveState();
-    hideUndoResetBanner();
     renderAll(); renderQuran(); renderSettings();
     showToast('تم استرجاع بياناتك ✓');
   } catch (e) { showToast('تعذّر التراجع'); }
@@ -5380,7 +5429,7 @@ window.addEventListener('load', function () {
   try {
     var raw = localStorage.getItem('quran_app_v2_undo'); if (!raw) return;
     var o = JSON.parse(raw), left = UNDO_RESET_MS - (Date.now() - o.t);
-    if (o && o.d && left > 1000) showUndoResetBanner(left); else localStorage.removeItem('quran_app_v2_undo');
+    if (o && o.d && left > 1000) startUndoReset(left, !o.h); else localStorage.removeItem('quran_app_v2_undo');
   } catch (e) {}
 });
 
@@ -5393,7 +5442,7 @@ function resetAll() {
     renderQuran();
     renderSettings();
     showToast('تم حذف البيانات');
-    showUndoResetBanner(UNDO_RESET_MS);
+    startUndoReset(UNDO_RESET_MS, true);
   }
 }
 
@@ -5403,6 +5452,7 @@ function resetAll() {
 
 
 function renderAll() {
+  applyGuidePos();
   renderToday();
   updateStats();
 }
