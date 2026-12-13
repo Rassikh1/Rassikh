@@ -10810,9 +10810,10 @@ window.addEventListener('load', function () {
   function markInstalled(){try{localStorage.setItem('rasikh_pwa_installed','1')}catch(e){} card.style.display='none';}
   var was=false;try{was=localStorage.getItem('rasikh_pwa_installed')==='1'}catch(e){}
   if(standalone){markInstalled();return;}
-  if(was)return;
-  card.style.display='flex';
-  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;chrome.style.display='none';});
+  if(!was)card.style.display='flex';
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;chrome.style.display='none';
+    /* المتصفح يعرض التثبيت = التطبيق غير مثبّت (ربما حُذف بعد تثبيته) */
+    try{localStorage.removeItem('rasikh_pwa_installed')}catch(x){} was=false; card.style.display='flex';});
   window.addEventListener('appinstalled',markInstalled);
   btn.onclick=function(){
     if(dp){dp.prompt();dp.userChoice.then(function(r){dp=null;if(r&&r.outcome==='accepted')markInstalled();});}
