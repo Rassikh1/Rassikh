@@ -9777,6 +9777,9 @@ function shareScheduleByMail() {
     background: linear-gradient(135deg, rgba(201,162,39,0.08), rgba(201,162,39,0.02));
     border: 1px solid rgba(201,162,39,0.45);
   }
+  /* الوضع النهاري: حدّ واضح لبطاقة ورد اليوم */
+  .home-card-today { border: 2px solid #8a6508; box-shadow: 0 2px 10px rgba(138,101,8,0.22); }
+  .home-card-today.done { border: 2px solid #1f7a3a; box-shadow: 0 2px 10px rgba(31,122,58,0.2); }
   .home-card-today .home-card-title { font-size: 26px; font-weight: 700; color: var(--gold); margin-bottom: 2px; }
   .home-card-today .home-card-status { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.5; }
   .home-card-today.done { border-color: rgba(63,185,80,0.55); background: linear-gradient(135deg, rgba(63,185,80,0.10), rgba(63,185,80,0.02)); }
