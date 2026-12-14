@@ -813,9 +813,9 @@
       <div class="home-card-text">
         <div class="home-card-title" style="color:var(--gold);">تثبيت تطبيق راسخ</div>
         <div class="home-card-desc" id="install-desc" style="color:var(--gold-light,#e6c75a);">يعمل دون إنترنت ويُفتح كتطبيق مستقل</div>
-        <button id="install-chrome" style="display:none;margin-top:6px;border:1px solid #3fb950;border-radius:8px;background:transparent;color:#3fb950;font-family:inherit;font-size:12px;font-weight:700;padding:3px 10px;cursor:pointer;">فتح في Chrome</button>
       </div>
       <button id="install-btn" style="border:0;border-radius:12px;background:#c9a227;color:#0d1117;font-family:inherit;font-size:16px;font-weight:700;padding:9px 18px;cursor:pointer;">تثبيت</button>
+      <button id="install-chrome" style="display:none;flex-basis:100%;border:0;background:transparent;color:#3fb950;font-family:inherit;font-size:11.5px;font-weight:700;padding:2px 0 0;cursor:pointer;white-space:nowrap;text-align:center;text-decoration:underline;">إن لم يعمل زر التثبيت، اضغط هنا لفتح في Chrome وتثبيته</button>
     </div>
     <div class="home-card home-card-today" onclick="showPage('today')" tabindex="0" role="button" aria-label="ورد اليوم">
       <div class="home-card-icon">📖</div>
@@ -10830,7 +10830,7 @@ window.addEventListener('load', function () {
       location.href='intent://'+x+'#Intent;scheme='+sch+';package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(u)+';end';}
     else{try{navigator.clipboard.writeText(u).then(function(){alert('تم نسخ الرابط، افتحه في Chrome')}).catch(function(){prompt('انسخ الرابط وافتحه في Chrome:',u)});}catch(e){prompt('انسخ الرابط وافتحه في Chrome:',u);}}
   };
-  setTimeout(function(){if(!dp&&!ios&&card.style.display==='flex')chrome.style.display='inline-block';},2500);
+  setTimeout(function(){if(!dp&&!ios&&card.style.display==='flex')chrome.style.display='block';},2500);
 })();
 </script>
 </body>
