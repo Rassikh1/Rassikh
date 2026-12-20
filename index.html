@@ -3535,10 +3535,10 @@ function ensureLevelTimestamps() {
     if (newSet.has(n)) return;
     const lvl = state.levels[n] || 'strong';
     if (lvl === 'weak' && state.weakArba3[n] === undefined) {
-      state.weakArba3[n] = state.currentDay || 1;
+      state.weakArba3[n] = levelStartDay(n);
       changed = true;
     } else if (lvl === 'strong' && state.strongArba3[n] === undefined) {
-      state.strongArba3[n] = state.currentDay || 1;
+      state.strongArba3[n] = levelStartDay(n);
       changed = true;
     }
   });
@@ -3555,50 +3555,60 @@ function getRasikhList() {
     .filter(n => (newMap[n] === undefined) && ((state.levels || {})[n] || 'strong') === 'rasikh')
     .sort((a, b) => a - b);
 }
-// entryDay = اليوم الذي حدث فيه التغيير؛ يُوضع الربع الداخل من اليوم التالي فصاعداً
-function syncRasikhDays(R, entryDay) {
+// ===== اليوم الثابت لكل ربع (state.homeDay): يُحدَّد مرة واحدة حسب ترتيب المصحف ولا يتغير بتغيّر المستوى =====
+// توزيع كل المحفوظ على أيام الدورة بكتل متتابعة (1،2،3...). الربع الجديد يأخذ يوم أقرب جاره في المصحف
+// دون تحريك أي ربع آخر، فيبقى التتابع كما هو.
+function rebuildHomeDays() {
   const days = state.days;
   if (!days || days <= 0) return;
-  const marker = (state.cycleCount || 0) + '|' + days;
-  let changed = false;
-  // يوزّع قائمة أرباع (مرتبة بترتيب المصحف) على الأيام from..days في كتل متتالية متساوية
-  const chunk = (list, from, map) => {
-    const span = days - from + 1;
-    if (span <= 0 || !list.length) return;
-    const perDay = Math.floor(list.length / span), extra = list.length % span;
-    let idx = 0;
-    for (let d = 0; d < span; d++) {
-      const count = perDay + (d < extra ? 1 : 0);
-      list.slice(idx, idx + count).forEach(n => { map[n] = from + d; });
-      idx += count;
-    }
-  };
-  if (!state.rasikhDay || state.rasikhDayMarker !== marker) {
-    // بداية دورة (أو أول تشغيل): توزيع متتابع حسب المصحف على كل أيام الدورة مرة واحدة ثم يُحفظ
-    const map = {};
-    chunk(R.slice().sort((a, b) => a - b), 1, map);
-    state.rasikhDay = map;
-    state.rasikhDayMarker = marker;
-    state.rasikhLayoutV = 2;
-    changed = true;
-  } else {
-    const map = state.rasikhDay;
-    const rset = new Set(R);
-    // ربع خرج من الراسخ: يُترك مكانه فارغاً ولا يتحرك غيره
-    Object.keys(map).forEach(k => { if (!rset.has(Number(k))) { delete map[k]; changed = true; } });
-    // ربع دخل في الراسخ (أو تخطيط قديم متبعثر): تُعاد كتلة الأيام القادمة فقط، متتابعة حسب المصحف
-    // أما الأيام التي مضت (واليوم الحالي إن بدأ إنجازه) فتبقى كما هي
-    const missing = R.filter(n => map[n] === undefined);
-    if (missing.length || state.rasikhLayoutV !== 2) {
-      const fixedUpTo = Math.max(0, entryDay || 0);
-      const free = R.filter(n => map[n] === undefined || map[n] > fixedUpTo).sort((a, b) => a - b);
-      free.forEach(n => { delete map[n]; });
-      chunk(free, fixedUpTo + 1, map);   // آخر الدورة: يدخل في توزيع الدورة القادمة
-      state.rasikhLayoutV = 2;
-      changed = true;
-    }
+  const list = (state.memorized || []).slice().sort((a, b) => a - b);
+  const map = {};
+  const perDay = Math.floor(list.length / days), extra = list.length % days;
+  let idx = 0;
+  for (let d = 1; d <= days && idx < list.length; d++) {
+    const count = perDay + (d <= extra ? 1 : 0);
+    list.slice(idx, idx + count).forEach(n => { map[n] = d; });
+    idx += count;
   }
-  if (changed) saveState();
+  state.homeDay = map;
+  state.homeDayLayoutV = 1;
+}
+function ensureHomeDays() {
+  if (!state.days || state.days <= 0) return;
+  if (!state.homeDay || state.homeDayLayoutV !== 1) { rebuildHomeDays(); saveState(); return; }
+  const map = state.homeDay;
+  const missing = (state.memorized || []).filter(n => map[n] === undefined).sort((a, b) => a - b);
+  if (!missing.length) return;
+  const have = Object.keys(map).map(Number).sort((a, b) => a - b);
+  missing.forEach(n => {
+    let lo = null, hi = null;
+    for (let i = 0; i < have.length; i++) { if (have[i] < n) lo = have[i]; else { hi = have[i]; break; } }
+    map[n] = lo !== null ? map[lo] : (hi !== null ? map[hi] : 1);
+    have.push(n); have.sort((x, y) => x - y);
+  });
+  saveState();
+}
+function getHomeDay(n) {
+  ensureHomeDays();
+  const d = (state.homeDay || {})[n];
+  return d ? Math.min(d, state.days || d) : null;
+}
+// يوم بداية كتلة الضعيف/المتين: يومه الثابت إن لم يمضِ بعد، وإلا اليوم الحالي (يحتاج مراجعة الآن)
+function levelStartDay(n) {
+  const cur = state.currentDay || 1;
+  const home = getHomeDay(n);
+  return (home && home >= cur) ? home : cur;
+}
+// الراسخ يظهر مرة واحدة في يومه الثابت
+function syncRasikhDays(R, entryDay) {
+  ensureHomeDays();
+  const map = {};
+  R.forEach(n => { const d = getHomeDay(n); if (d) map[n] = d; });
+  const old = JSON.stringify(state.rasikhDay || {});
+  state.rasikhDay = map;
+  state.rasikhDayMarker = (state.cycleCount || 0) + '|' + state.days;
+  state.rasikhLayoutV = 2;
+  if (JSON.stringify(map) !== old) saveState();
 }
 function syncRasikhDaysNow() {
   try { syncRasikhDays(getRasikhList(), state.currentDay || 1); } catch (e) {}
@@ -5234,10 +5244,10 @@ function setLevel(n, lvl) {
     delete state.newArba3[n];
     if (lvl === 'weak') {
       // يبدأ عدّ 5 أيام من الآن فعلياً — تاريخ دقيق حقيقي لا يعتمد على ترتيبه بين الأرباع الأخرى
-      state.weakArba3[n] = state.currentDay || 1;
+      state.weakArba3[n] = levelStartDay(n);
       delete state.strongArba3[n];
     } else if (lvl === 'strong') {
-      state.strongArba3[n] = state.currentDay || 1;
+      state.strongArba3[n] = levelStartDay(n);
       delete state.weakArba3[n];
     } else if (lvl === 'rasikh') {
       delete state.weakArba3[n];
@@ -5295,9 +5305,29 @@ function changeSetting(key, delta) {
   }
 }
 
+// إعادة التوزيع الكاملة: تُبنى الأيام الثابتة من جديد بالتتابع حسب المصحف، وتبدأ كتل الضعيف والمتين من يوم كل ربع.
+function distributeSequentialByMushaf() {
+  if (!state.days || state.days <= 0) return;
+  if (!state.levels) state.levels = {};
+  rebuildHomeDays();
+  state.weakArba3 = {};
+  state.strongArba3 = {};
+  const newMap = state.newArba3 || {};
+  (state.memorized || []).forEach(n => {
+    if (newMap[n] !== undefined) return;
+    const lvl = state.levels[n] || 'strong';
+    const d = state.homeDay[n] || 1;
+    if (lvl === 'weak') state.weakArba3[n] = d;
+    else if (lvl === 'strong') state.strongArba3[n] = d;
+  });
+  state.rasikhDay = null;
+  state.skipDays = {};
+  state.postponed = {};
+}
+
 function saveSettings() {
-  state.rasikhDay = null;   // إعادة التوزيع: يُعاد توزيع الراسخ على الأيام
   state.currentDay = 1;
+  distributeSequentialByMushaf();
   state.completedDays = {};
   saveState();
   updateStats();
