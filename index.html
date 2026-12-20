@@ -4183,7 +4183,7 @@ function renderToday() {
                   <div class="wird-page-link"><a class="quran-link" href="${mushafUrl(a)}" onclick="openExternal(this.href);return false;">📖 اقرأ الربع (بالانترنت)</a></div>
                   <div class="wird-page-info">صفحة ${mushafPage(a)} ${lvlLabel}</div>
                   ${newProgress}
-                  ${isDone ? '' : `<div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;margin-top:6px;"><button onclick="postponeItem(${a.n})" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;">⏭️ تأجيل لِغد</button><button onclick="toggleTodayLevelPick(${a.n})" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;">🎚️ المستوى</button></div><div id="lvl-pick-${a.n}" style="display:none;gap:5px;flex-wrap:wrap;margin-top:6px;"><button onclick="setLevelFromToday(${a.n},'rasikh')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='rasikh' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">🥇 راسخ</button><button onclick="setLevelFromToday(${a.n},'strong')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='strong' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">✦ متين</button><button onclick="setLevelFromToday(${a.n},'weak')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='weak' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">⚠ ضعيف</button><button onclick="setLevelFromToday(${a.n},'new')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='new' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">✨ جديد</button></div>`}
+                  <div class="wird-actions" style="${isDone ? 'display:none;' : ''}"><div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;margin-top:6px;"><button onclick="postponeItem(${a.n})" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;">⏭️ تأجيل لِغد</button><button onclick="toggleTodayLevelPick(${a.n})" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;">🎚️ المستوى</button></div><div id="lvl-pick-${a.n}" style="display:none;gap:5px;flex-wrap:wrap;margin-top:6px;"><button onclick="setLevelFromToday(${a.n},'rasikh')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='rasikh' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">🥇 راسخ</button><button onclick="setLevelFromToday(${a.n},'strong')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='strong' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">✦ متين</button><button onclick="setLevelFromToday(${a.n},'weak')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='weak' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">⚠ ضعيف</button><button onclick="setLevelFromToday(${a.n},'new')" style="background:transparent;border:1px dashed rgba(255,255,255,0.25);color:var(--text-muted);font-size:10px;padding:3px 7px;border-radius:7px;cursor:pointer;font-family:'Tajawal',sans-serif;white-space:nowrap;${lvl==='new' ? 'border-style:solid;border-color:var(--gold);color:var(--gold);' : ''}">✨ جديد</button></div></div>
                 </div>
               </div>`;
           });
@@ -4611,7 +4611,9 @@ function applyItemDone(n, isDone) {
       textEl.style.textDecoration = isDone ? 'line-through' : 'none';
       textEl.style.textDecorationColor = isDone ? 'rgba(255,255,255,0.35)' : '';
     }
-    const btn = item.querySelector('button');
+    const act = item.querySelector('.wird-actions');
+    if (act) act.style.display = isDone ? 'none' : '';
+    const btn = item.querySelector('.wird-badge button');
     if (btn) {
       btn.textContent = isDone ? '✓ تم' : 'تم؟';
       btn.style.background = isDone ? 'rgba(63,185,80,0.25)' : 'transparent';
@@ -4692,8 +4694,7 @@ function postponeItem(n) {
     state.postponed[dayInCycle + ':' + n] = true;
   }
   saveState();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  renderToday();
+  renderTodayKeepView();
   showToast(isLastDay
     ? 'تم تأجيل الربع إلى الدورة القادمة، وبقي عدّاد أيامه كما هو ⏭️'
     : 'تم تأجيل الربع ليوم غد، وبقي عدّاد أيامه كما هو ⏭️');
@@ -5007,13 +5008,13 @@ function toggleTodayLevelPick(n) {
   if (el) el.style.display = (el.style.display === 'none' || !el.style.display) ? 'flex' : 'none';
 }
 // تغيير المستوى من ورد اليوم (يظهر في قائمة الأرباع أيضاً، وورد اليوم يبقى ثابتاً)
-function setLevelFromToday(n, lvl) {
+// يعيد رسم ورد اليوم مع الإبقاء على موضع التمرير والأجزاء/الأحزاب المفتوحة وقوائم المستوى المفتوحة
+function renderTodayKeepView(exceptPickN) {
   const y = window.scrollY;
   const snap = {};
   document.querySelectorAll('#page-today .collapse-body[id]').forEach(function (b) { snap[b.id] = b.classList.contains('open'); });
   const pickOpen = {};
   document.querySelectorAll('#page-today [id^="lvl-pick-"]').forEach(function (p) { pickOpen[p.id] = p.style.display === 'flex'; });
-  setLevel(n, lvl);
   try { renderToday(); } catch (e) {}
   Object.keys(snap).forEach(function (id) {
     const b = document.getElementById(id);
@@ -5025,9 +5026,14 @@ function setLevelFromToday(n, lvl) {
   });
   Object.keys(pickOpen).forEach(function (id) {
     const p = document.getElementById(id);
-    if (p && pickOpen[id] && id !== 'lvl-pick-' + n) p.style.display = 'flex';
+    if (p && pickOpen[id] && id !== 'lvl-pick-' + exceptPickN) p.style.display = 'flex';
   });
   window.scrollTo(0, y);
+  requestAnimationFrame(function () { window.scrollTo(0, y); });
+}
+function setLevelFromToday(n, lvl) {
+  setLevel(n, lvl);
+  renderTodayKeepView(n);
 }
 
 // ===== البحث في قائمة الأرباع =====
